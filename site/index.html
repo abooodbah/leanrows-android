@@ -146,7 +146,10 @@
               <li>Rows appear while the rest of the file is still being counted</li>
               <li>Find text anywhere in the file, with an option to match case</li>
               <li>Go to a row by number, and a fast scroller for long files</li>
-              <li>Tap a cell to see all of it and copy it</li>
+              <li>Tap a cell to see all of it, and copy the cell or the whole row</li>
+              <li>Tap a column title to sort the whole file by it; tap again to reverse</li>
+              <li>Hide columns from the view; the file is not changed</li>
+              <li>Five themes (System, Light, Dark, Dim, Dusk) and table zoom from 50% to 300%</li>
               <li>Quoted fields with commas and line breaks, as in spreadsheet exports</li>
               <li>Excel workbooks one sheet at a time, with a Sheet button for the others</li>
             </ul>
@@ -158,6 +161,7 @@
               <li>Columns are named Column 1, Column 2 and so on (A, B, C for Excel); the first row is shown as a row, not used as headers.</li>
               <li>A row shows at most 64 columns, and a cell at most 1,024 characters, as in the desktop version.</li>
               <li>Text must be UTF-8. Other bytes are shown as <code>\xNN</code>.</li>
+              <li>Excel sheets cannot be sorted yet.</li>
             </ul>
           </div>
         </div>
@@ -172,7 +176,7 @@
           LeanRows has no internet permission, so it cannot send or receive anything
           over the network. It asks for no permissions at all, and it has no
           analytics, no ads and no accounts. It reads the file you open and
-          never changes it. When you open a workbook, or when an app shares a file only as a stream, LeanRows keeps a working copy in its own private cache folder while the file is open.
+          never changes it. When you open a workbook, or when an app shares a file only as a stream, LeanRows keeps a working copy in its own private cache folder while the file is open. A sort also keeps its temporary files there and removes them when they are no longer needed.
         </p>
         <p>
           Read the <a href="https://abooodbah.github.io/privacy/android/">privacy policy for the Lean Apps on Android</a>.
@@ -196,6 +200,7 @@
           <li>Open a CSV file from the Files app, from a mail attachment and from your browser's downloads, and use the Open button in the app.</li>
           <li>Open a large file (100,000 rows or more) and scroll to the end with the fast scroller.</li>
           <li>Use Find and Go to row, tap a cell and copy it, drag the table sideways, rotate the phone, and switch between light and dark.</li>
+          <li>Sort by a column, hide a column and show it again, and try the themes and the zoom in Settings.</li>
         </ul>
         <div class="actions">
           <a class="button button-large button-secondary" href="https://github.com/abooodbah/leanrows-android/issues">Report an issue</a>
