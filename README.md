@@ -36,7 +36,8 @@ table zoom. What changed in each release is in [CHANGELOG.md](CHANGELOG.md),
 and the notes for each GitHub release from 0.3.0 on are in
 [docs/releases/](docs/releases/).
 
-Work in progress. Not yet on Google Play.
+Work in progress. The latest release is 0.3.0. It is in a closed test on
+Google Play and not yet public there.
 
 ## Try it (closed test)
 
@@ -117,8 +118,11 @@ this repository. `.gitignore` already excludes `*.jks`, `*.keystore` and
    bundle. Google keeps the app signing key; your key only proves uploads come
    from you.
 
-The bundle attached to a GitHub release is signed with CI's throwaway key,
-so build the one for Play yourself as above.
+The bundle attached to a GitHub release is signed with the maintainer's
+release key, not the upload key, so it is not the one for Play. Build that
+one yourself as above. The maintainer's own Play bundle comes from the
+"Play bundle" workflow, which signs it with the upload key from the
+repository secrets and keeps it as a workflow artifact, not on the release.
 
 ## Checking a download
 
