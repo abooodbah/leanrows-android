@@ -263,6 +263,12 @@ Zoom did not exist before 0.2.0; it is measured with the settings sheet.
   the five bytes Windows-1252 does not define stay `\xNN`. Find says so
   when a character of the query has no Windows-1252 byte. The status line
   names the encoding when it is not UTF-8.
+- More > Encoding (#47), as in desktop 0.8.0: UTF-8 or Windows-1252 for
+  an open text file, with the one in use checked. The file is read again
+  in place in that encoding and is not changed; the status line says
+  "(chosen)". Excel sheets are not text files, so the item is greyed for
+  them. A chosen separator and a chosen encoding keep each other, and
+  turning the phone keeps both.
 
 0.3.0, released 2026-11-18 (tag v0.3.0, GitHub release with the APK, the
 bundle and their `.sha256` files); after it, the Play description (#37)
@@ -361,7 +367,7 @@ and the README, site and screenshots (#38):
 
 ## In progress
 
-- Step 9, More > Encoding (branch `ccr-48c57e88-pl43xg-choose-encoding`).
+- Step 10, sorting `.xlsx` sheets (branch `ccr-48c57e88-pl43xg-xlsx-sort`).
 
 ## Remaining
 
@@ -462,6 +468,29 @@ release workflow check (#33, by hand). The tables are in the pull requests.
   (#44). The desktop always has a file name.
 
 ## Measured numbers
+
+Windows-1252 text (#46), main against the branch, budgets job on the API
+34 emulator, 7 alternating rounds, median and range (run 49606307807).
+The three large files are plain UTF-8 comma files. Choosing the format now
+also reads the first 64 KiB for the encoding; the rows were not drawn
+later. Find is one sample each:
+
+| Measure | main | #46 |
+| --- | ---: | ---: |
+| Release APK, all ABIs (bytes) | 232,916 | 234,660 |
+| Cold start to first frame, weather-stations.csv (ms, median of 9) | 688 | 704 |
+| Cold start to rows drawn, weather-stations.csv (ms, median of 9) | 875 (801 to 940) | 911 (777 to 966) |
+| large-multiline.csv drawn (ms) | 987 (821 to 1,147) | 936 (784 to 1,058) |
+| Choosing the format, large-multiline.csv (us) | 8,587 (3,595 to 19,610) | 12,790 (3,834 to 43,163) |
+| shuffled-1000000.csv drawn (ms) | 947 (886 to 989) | 884 (790 to 1,045) |
+| giant-record.csv drawn (ms) | 1,274 (1,187 to 1,361) | 1,278 (1,157 to 1,396) |
+| Choosing the format, giant-record.csv (us) | 9,987 (4,147 to 30,415) | 16,779 (7,968 to 35,201) |
+| Indexing large-multiline.csv (ms) | 117 (78 to 217) | 117 (83 to 154) |
+| PSS after large-multiline.csv (KB) | 26,292 | 26,112 |
+| Janky frames over 10 swipes, share (software GPU) | 61.34% | 63.6% |
+| Find next, no match, large-multiline.csv (ms) | 246 | 270 |
+| Find previous, no match, large-multiline.csv (ms) | 134 | 156 |
+| Sort 1,000,001 rows, text (ms) | 866 | 872 |
 
 More > Separator (#45), main against the branch, budgets job on the API
 34 emulator, 7 alternating rounds, median and range (run 49596576289).
