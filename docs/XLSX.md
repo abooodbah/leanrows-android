@@ -49,6 +49,39 @@ workbook shows the same text on both.
 - The table's limits for CSV apply: at most 64 cells of 1,024 characters
   per row are shown, and longer text ends with " ...".
 
+## Sorting
+
+A sheet sorts by one column as a CSV file does, as in desktop LeanRows
+0.8.0: text or numeric order, ascending or descending, equal keys in sheet
+order, and the first row is a row like the others. Rows the sheet leaves out
+are empty rows and take part.
+
+- **Text order** compares the shown text byte by byte in UTF-8, case
+  sensitive. Dates show as `YYYY-MM-DD` and date-times as
+  `YYYY-MM-DD HH:MM:SS`, so they are in time order in text order too.
+  Booleans sort as `TRUE` and `FALSE`, errors as their text (`#DIV/0!`).
+- **Numeric order** uses the stored value. A date, time or date-time sorts by
+  its serial, so dates, times and date-times are in time order among the
+  numbers. Every other cell uses its shown text as a CSV numeric sort does:
+  numbers by value, so text that reads as a number, such as `007`, sorts as
+  that number.
+- **Kinds in numeric order**, in both directions: numbers first, then
+  booleans, errors and other text in text order (reversed when descending),
+  then empty cells, in sheet order.
+
+Example: column B of the `Types` sheet of openpyxl-features.xlsx in ascending
+numeric order is `-1`, `-1.5e-10`, serial 0, `0.25`, `06:30:15`, `0.3`,
+`12:00:00` (serial 1.5), `007`, `42`, serials 59, 60 and 61, `12345`,
+`1999-12-31`, `2000-01-01`, `2024-02-29`, `2024-02-29 13:45:30`,
+`2024-03-01 00:00:00`, then `#DIV/0!`, `FALSE`, `TRUE`, `bold and plain`,
+the text with a line break, `plain text`, `value`, and last the formula with
+no cached value.
+
+Two things differ from the desktop. The phone compares the whole cell, as its
+CSV sort does, where the desktop keeps 1 KiB of a cell and 4 KiB of a row
+for the key. And serials 0 and 60 show as `1899-12-31` and `1900-03-01` on
+the phone, so text order puts them elsewhere; numeric order is the same.
+
 ## Limits
 
 A workbook beyond these is refused with a message that says which limit:
@@ -76,3 +109,11 @@ trusted. XML with a DOCTYPE is refused, so entities cannot expand.
 The chosen sheet is written as CSV into the app's cache, one row at a time,
 and the CSV row engine shows it. A copy of the workbook is made first when
 the file arrives as a stream. Both are deleted when the file is closed.
+
+Text order sorts that CSV copy. Numeric order first reads the sheet once
+more and writes the chosen column's stored values, one row per line, to a
+temporary file in the sort folder; the sort compares those and reads each
+sorted row from the CSV copy. Like the other sort files it counts against
+the 8 GiB sort limit, is unlinked as soon as it is open, and is closed when
+the sort ends, is cancelled or restored, or the sheet is switched or
+closed.

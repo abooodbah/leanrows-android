@@ -1143,10 +1143,6 @@ class MainActivity : Activity() {
 
     private fun sort(document: Document, request: SortRequest) {
         if (this.document !== document) return
-        if (document.workbook != null) {
-            status.text = say(R.string.no_sort_xlsx)
-            return
-        }
         if (request.column >= document.state.columns.titles.size) return
         val table = document.table
         val folder = File(cacheDir, "sort").apply { mkdirs() }
@@ -1169,7 +1165,11 @@ class MainActivity : Activity() {
             // scripts/measure.sh reads this line.
             Log.i(TAG, "sort started")
             var shown = 0L
-            val sorter = Sorter(table.source, table.format, request, folder)
+            // A sheet sorts its CSV copy, which holds the text the table shows.
+            // Numeric order reads the stored values from the workbook instead,
+            // as desktop 0.8.0 does, so dates and times sort in time order.
+            val keys = if (request.mode == SortMode.NUMERIC) document.workbook?.book?.sortKeys(document.sheet) else null
+            val sorter = Sorter(table.source, table.format, request, folder, keys = keys)
             val order = try {
                 sorter.run(cancelled) { phase, done, total ->
                     val now = SystemClock.uptimeMillis()

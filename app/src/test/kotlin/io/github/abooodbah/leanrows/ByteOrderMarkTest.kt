@@ -142,6 +142,17 @@ class ByteOrderMarkTest {
         }
     }
 
+    @Test fun rowsSortedByKeysOfTheirOwnDoNotSeeTheMark() {
+        // A sheet's numeric order reads its keys from a file of their own and each
+        // sorted row from the sheet's CSV copy, which starts after a mark as the table does.
+        val input = bytes("\u00EF\u00BB\u00BFa,2\nb,1\n")
+        val keys = SortKeys { _, out, _ -> out.write("2\n1\n".toByteArray()) }
+        Sorter(ByteArraySource(input), Format.CSV, SortRequest(1, SortMode.NUMERIC, false), folder, keys = keys).run().use { order ->
+            assertEquals(listOf(1L, 0L), (0 until order.count).map { order.rowAt(it) })
+            assertEquals(listOf(listOf("b", "1"), listOf("a", "2")), order.rows(0, 2).map { it.cells })
+        }
+    }
+
     @Test fun findDoesNotSeeTheMark() {
         val mark = "\uFEFF"
         val table = Table(ByteArraySource(fixture("inline-bom-quoted.csv")), Format.CSV).also { it.scan() }
