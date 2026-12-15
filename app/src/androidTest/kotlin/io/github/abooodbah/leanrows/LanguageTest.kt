@@ -543,12 +543,19 @@ class LanguageTest {
             viewer.waitFor("the empty screen") { it.messageForTest != null && !it.window.decorView.isLayoutRequested }
             assertEquals("buttons that gave way to the app's name", 1, viewer.gaveWay().size)
             val open = Intent(Intent.ACTION_VIEW).setDataAndType(Viewer.uri("file/desktop/weather-stations.csv"), "text/csv")
-            viewer.onActivity { instrumentation.callActivityOnNewIntent(it, open) }
-            viewer.waitForScan()
-            viewer.waitFor("the file's name laid out") {
-                it.findViewById<TextView>(R.id.title).text.toString() == "weather-stations.csv" && !it.window.decorView.isLayoutRequested
+            // The scenario finds its activity by the intent it started it with, so the
+            // activity gets that intent back before the scenario closes it.
+            val started = viewer.onActivity { it.intent }
+            try {
+                viewer.onActivity { instrumentation.callActivityOnNewIntent(it, open) }
+                viewer.waitForScan()
+                viewer.waitFor("the file's name laid out") {
+                    it.findViewById<TextView>(R.id.title).text.toString() == "weather-stations.csv" && !it.window.decorView.isLayoutRequested
+                }
+                assertEquals("buttons that gave way to the file's name", emptyList<Int>(), viewer.gaveWay())
+            } finally {
+                viewer.onActivity { it.intent = started }
             }
-            assertEquals("buttons that gave way to the file's name", emptyList<Int>(), viewer.gaveWay())
         }
     }
 
