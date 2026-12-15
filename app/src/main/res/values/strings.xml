@@ -132,6 +132,7 @@
     <string name="theme_accessible">Theme: %1$s. Activate to change theme.</string>
     <string name="theme_tooltip">Theme: %1$s</string>
     <string name="zoom_percent">%1$s%%</string>
+    <string name="settings_version">LeanRows %1$s</string>
     <string name="zoom_out_symbol" translatable="false">−</string>
     <string name="zoom_in_symbol" translatable="false">+</string>
 </resources>

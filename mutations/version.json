@@ -1,0 +1,23 @@
+[
+  {
+    "name": "The settings sheet does not show the version",
+    "suite": "device",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/MainActivity.kt",
+    "old": "        sheet.findViewById<TextView>(R.id.settings_version).text = say(R.string.settings_version, versionName())\n",
+    "new": "\n"
+  },
+  {
+    "name": "The version line shows the package name",
+    "suite": "device",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/MainActivity.kt",
+    "old": "        return info.versionName.orEmpty()",
+    "new": "        return info.packageName"
+  },
+  {
+    "name": "The version line leaves out the app's name",
+    "suite": "device",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/MainActivity.kt",
+    "old": "say(R.string.settings_version, versionName())",
+    "new": "versionName()"
+  }
+]
