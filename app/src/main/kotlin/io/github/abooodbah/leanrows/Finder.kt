@@ -132,7 +132,9 @@ class Finder(private val table: Table) {
             scanner.feed(buffer, 0, read, collect)
             val endCount = buffers.endCount
             var endIndex = 0
-            for (i in 0 until read) {
+            // A byte order mark at byte 0 is not searched, as on the desktop.
+            val skip = (scanner.dataStart - position).coerceIn(0L, read.toLong()).toInt()
+            for (i in skip until read) {
                 val byte = if (matchCase) buffer[i] else fold(buffer[i])
                 while (matched > 0 && needle[matched] != byte) matched = failure[matched - 1]
                 if (needle[matched] == byte) matched++

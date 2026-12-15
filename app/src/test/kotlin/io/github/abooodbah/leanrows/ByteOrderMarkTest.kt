@@ -40,7 +40,7 @@ class ByteOrderMarkTest {
         spans(input, format, chunk).map { (start, end) -> String(input, start.toInt(), (end - start).toInt(), Charsets.ISO_8859_1) }
 
     @Test fun aByteOrderMarkIsNotPartOfTheFirstCsvRecord() {
-        val input = bytes("ï»¿\"a,b\",c\n\"line1\nline2\",x\nlast")
+        val input = bytes("\u00EF\u00BB\u00BF\"a,b\",c\n\"line1\nline2\",x\nlast")
         for (chunk in 1..input.size) {
             assertEquals("chunk $chunk", listOf("\"a,b\",c", "\"line1\nline2\",x", "last"), records(input, Format.CSV, chunk))
             assertEquals("chunk $chunk", 3L, spans(input, Format.CSV, chunk)[0].first)
@@ -48,7 +48,7 @@ class ByteOrderMarkTest {
     }
 
     @Test fun aByteOrderMarkIsNotPartOfTheFirstLine() {
-        val input = bytes("ï»¿first\r\nsecond")
+        val input = bytes("\u00EF\u00BB\u00BFfirst\r\nsecond")
         for (chunk in 1..input.size) {
             assertEquals("chunk $chunk", listOf("first", "second"), records(input, Format.LOG, chunk))
         }
@@ -56,12 +56,12 @@ class ByteOrderMarkTest {
 
     @Test fun otherByteOrderMarkBytesStayData() {
         val cases = listOf(
-            "ï»x,y\n" to listOf("ï»x,y"),
-            "ï\"q\nr\"\n" to listOf("ï\"q", "r\""),
-            "ï" to listOf("ï"),
-            "ï»" to listOf("ï»"),
-            "x\nï»¿y\n" to listOf("x", "ï»¿y"),
-            "ï»¿ï»¿\n" to listOf("ï»¿"),
+            "\u00EF\u00BBx,y\n" to listOf("\u00EF\u00BBx,y"),
+            "\u00EF\"q\nr\"\n" to listOf("\u00EF\"q", "r\""),
+            "\u00EF" to listOf("\u00EF"),
+            "\u00EF\u00BB" to listOf("\u00EF\u00BB"),
+            "x\n\u00EF\u00BB\u00BFy\n" to listOf("x", "\u00EF\u00BB\u00BFy"),
+            "\u00EF\u00BB\u00BF\u00EF\u00BB\u00BF\n" to listOf("\u00EF\u00BB\u00BF"),
         )
         for ((text, expected) in cases) {
             val input = bytes(text)
@@ -71,14 +71,14 @@ class ByteOrderMarkTest {
             }
         }
         // A scanner resumed at a checkpoint after byte 0 never skips bytes.
-        assertEquals(listOf(10L to 14L), spans(bytes("ï»¿a\n"), Format.CSV, chunk = 5, start = 10))
+        assertEquals(listOf(10L to 14L), spans(bytes("\u00EF\u00BB\u00BFa\n"), Format.CSV, chunk = 5, start = 10))
     }
 
     @Test fun aFileHoldingOnlyAByteOrderMarkHasNoRecords() {
         for (chunk in 1..3) {
-            assertEquals(emptyList<Pair<Long, Long>>(), spans(bytes("ï»¿"), Format.CSV, chunk))
-            assertEquals(emptyList<Pair<Long, Long>>(), spans(bytes("ï»¿"), Format.LOG, chunk))
-            assertEquals(listOf(3L to 3L), spans(bytes("ï»¿\n"), Format.CSV, chunk))
+            assertEquals(emptyList<Pair<Long, Long>>(), spans(bytes("\u00EF\u00BB\u00BF"), Format.CSV, chunk))
+            assertEquals(emptyList<Pair<Long, Long>>(), spans(bytes("\u00EF\u00BB\u00BF"), Format.LOG, chunk))
+            assertEquals(listOf(3L to 3L), spans(bytes("\u00EF\u00BB\u00BF\n"), Format.CSV, chunk))
         }
     }
 
@@ -97,30 +97,35 @@ class ByteOrderMarkTest {
         val log = Table(ByteArraySource(fixture("inline-bom.log")), Format.LOG).also { it.scan() }
         assertEquals(listOf("first line"), log.rows(0, 1).single().cells)
 
-        val onlyMark = Table(ByteArraySource(bytes("ï»¿")), Format.CSV).also { it.scan() }
+        val onlyMark = Table(ByteArraySource(bytes("\u00EF\u00BB\u00BF")), Format.CSV).also { it.scan() }
         assertEquals(0L, onlyMark.rowCount)
     }
 
     @Test fun sortingDoesNotSeeTheMark() {
         // With the mark in its key, row 1 would sort after "b".
-        val input = bytes("ï»¿a\nb\n")
+        val input = bytes("\u00EF\u00BB\u00BFa\nb\n")
         Sorter(ByteArraySource(input), Format.CSV, SortRequest(0, SortMode.TEXT, false), folder).run().use { order ->
             assertEquals(listOf(0L, 1L), (0 until order.count).map { order.rowAt(it) })
             assertEquals(listOf("a"), order.rows(0, 1).single().cells)
         }
         // A quoted first field after the mark loses its quotes for the key, as any other.
-        val quoted = bytes("ï»¿\"c\",1\n\"b\",2\n")
+        val quoted = bytes("\u00EF\u00BB\u00BF\"c\",1\n\"b\",2\n")
         Sorter(ByteArraySource(quoted), Format.CSV, SortRequest(0, SortMode.TEXT, false), folder).run().use { order ->
             assertEquals(listOf(1L, 0L), (0 until order.count).map { order.rowAt(it) })
         }
-        val numbers = bytes("ï»¿10\n9\n")
+        // Part of a mark is data, and part of the key: these bytes sort after "b".
+        val part = bytes("\u00EF\u00BBa\nb\n")
+        Sorter(ByteArraySource(part), Format.CSV, SortRequest(0, SortMode.TEXT, false), folder).run().use { order ->
+            assertEquals(listOf(1L, 0L), (0 until order.count).map { order.rowAt(it) })
+        }
+        val numbers = bytes("\u00EF\u00BB\u00BF10\n9\n")
         Sorter(ByteArraySource(numbers), Format.CSV, SortRequest(0, SortMode.NUMERIC, false), folder).run().use { order ->
             assertEquals(listOf(1L, 0L), (0 until order.count).map { order.rowAt(it) })
         }
     }
 
     @Test fun findDoesNotSeeTheMark() {
-        val mark = "﻿"
+        val mark = "\uFEFF"
         val table = Table(ByteArraySource(fixture("inline-bom-quoted.csv")), Format.CSV).also { it.scan() }
         assertNull(Finder(table).next(mark, true, -1))
         assertNull(Finder(table).next(mark + "\"a", true, -1))
@@ -130,7 +135,7 @@ class ByteOrderMarkTest {
         val unscanned = Table(ByteArraySource(fixture("inline-bom-quoted.csv")), Format.CSV)
         assertNull(Finder(unscanned).next(mark, true, -1))
         // A mark later in the file is data, and Find finds it.
-        val later = Table(ByteArraySource(bytes("x\nï»¿y\n")), Format.CSV).also { it.scan() }
+        val later = Table(ByteArraySource(bytes("x\n\u00EF\u00BB\u00BFy\n")), Format.CSV).also { it.scan() }
         assertEquals(1L, Finder(later).next(mark, true, -1)?.row)
     }
 }
