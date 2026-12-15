@@ -270,6 +270,14 @@ Zoom did not exist before 0.2.0; it is measured with the settings sheet.
   "(chosen)". Excel sheets are not text files, so the item is greyed for
   them. A chosen separator and a chosen encoding keep each other, and
   turning the phone keeps both.
+- Sorting `.xlsx` sheets (#49), as in desktop 0.8.0: a tapped column
+  title sorts a sheet as it sorts a CSV file, with Restore and Cancel.
+  Text order compares the text the sheet shows. Numeric order uses the
+  desktop's keys, as the owner chose: numbers by their stored value, dates
+  and times by their stored serial, then booleans, errors and text, and
+  empty cells last, compared with the phone's CSV numeric order. A numeric
+  sort reads the sheet once more for the stored values, into a temporary
+  file in the sort folder.
 
 0.3.0, released 2026-11-18 (tag v0.3.0, GitHub release with the APK, the
 bundle and their `.sha256` files); after it, the Play description (#37)
@@ -368,13 +376,11 @@ and the README, site and screenshots (#38):
 
 ## In progress
 
-- Step 10, sorting `.xlsx` sheets (branch `ccr-48c57e88-pl43xg-xlsx-sort`).
+- Step 11, Simplified Chinese and Japanese (branch `ccr-48c57e88-pl43xg-languages`).
 
 ## Remaining
 
-- Steps 9 to 13 of the 0.4.0 plan, in order. For step 10 the owner chose
-  the desktop's keys for numeric order: stored numbers, and dates and times
-  by their serial.
+- Steps 11 to 13 of the 0.4.0 plan, in order.
 - After the release and before the README and site: the manual CI
   measurement with base `v0.3.0` against `v0.4.0` on one runner (cold
   start, APK and bundle size, PSS after the large file, jank), recorded
