@@ -234,11 +234,14 @@ Zoom did not exist before 0.2.0; it is measured with the settings sheet.
   runs at start for it; the APK grew by 268 bytes (run 49545065594,
   numbers below).
 - A byte order mark at byte 0 is not data (#42), as in desktop 0.8.0: the
-  record scanner, the sort's key reader and Find start after a UTF-8 mark,
-  so it no longer shows in the first cell and a quote right after it opens
-  the first field. Part of a mark, or a mark later in the file, stays
-  data. The check runs once before the per-byte loops; in the first CI
-  run it was inside them and indexing took 201 ms against 116 ms.
+  table's scan, row reads, the sort's key reader and Find start after a
+  UTF-8 mark, so it no longer shows in the first cell and a quote right
+  after it opens the first field. Part of a mark, or a mark later in the
+  file, stays data. The file's first three bytes are read once, and the
+  per-byte loops are the same as before. With the check inside the record
+  scanner, Find next with no match was 15 to 25% slower in three CI runs
+  (49539286192, 49549737027, 49554532100), and in the first run, with the
+  check inside the per-byte loop, indexing took 201 ms against 116 ms.
 
 0.3.0, released 2026-11-18 (tag v0.3.0, GitHub release with the APK, the
 bundle and their `.sha256` files); after it, the Play description (#37)
