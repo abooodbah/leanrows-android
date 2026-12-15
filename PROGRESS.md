@@ -328,11 +328,15 @@ and the README, site and screenshots (#38):
 
 ## Remaining
 
-- Steps 7 to 13 of the 0.4.0 plan, in this order: 10 (sorting `.xlsx`
-  sheets) and 11 (Chinese, Japanese and the Language choice) first, as the
-  owner asked for them, then 7, 8 and 9 (More > Separator, Windows-1252,
-  More > Encoding), then 12 and 13. Their Chinese and Japanese strings are
-  in the desktop's 0.8.0 tables, so they can follow the language step.
+- Steps 7 to 13 of the 0.4.0 plan, in order. For step 10 the numeric
+  order of a sheet waits for the owner: the shown text, as the phone's CSV
+  sort uses it (the plan above), or the stored number, as desktop 0.8.0
+  sorts dates and times by their serial. Text order, Restore source order
+  and Cancel sort do not depend on it and come first.
+- After the release and before the README and site: the manual CI
+  measurement with base `v0.3.0` against `v0.4.0` on one runner (cold
+  start, APK and bundle size, PSS after the large file, jank), recorded
+  here with its run link.
 - The phone test below, on real hardware, now with hiding columns and Copy
   row.
 - Strip the footer line the session's GitHub proxy added to the bodies of
