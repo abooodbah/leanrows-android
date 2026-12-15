@@ -1,0 +1,90 @@
+[
+  {
+    "name": "Keep the given order in even rounds",
+    "file": "scripts/measure.sh",
+    "suite": "script",
+    "script": "scripts/test-measure.sh",
+    "old": "  if [ $(($1 % 2)) = 1 ]; then",
+    "new": "  if true; then"
+  },
+  {
+    "name": "Time the cold starts in the same order every round",
+    "file": "scripts/measure.sh",
+    "suite": "script",
+    "script": "scripts/test-measure.sh",
+    "old": "for round in $(seq 1 \"$ROUNDS\"); do\n  mapfile -t order < <(order_of \"$round\")",
+    "new": "for round in $(seq 1 \"$ROUNDS\"); do\n  mapfile -t order < <(order_of 1)"
+  },
+  {
+    "name": "Time the large files in the same order every round",
+    "file": "scripts/measure.sh",
+    "suite": "script",
+    "script": "scripts/test-measure.sh",
+    "old": "for round in $(seq 1 \"$LARGE_ROUNDS\"); do\n  mapfile -t order < <(order_of \"$round\")",
+    "new": "for round in $(seq 1 \"$LARGE_ROUNDS\"); do\n  mapfile -t order < <(order_of 1)"
+  },
+  {
+    "name": "Time Find in the same order every round",
+    "file": "scripts/measure.sh",
+    "suite": "script",
+    "script": "scripts/test-measure.sh",
+    "old": "for round in $(seq 1 \"$FIND_ROUNDS\"); do\n  mapfile -t order < <(order_of \"$round\")",
+    "new": "for round in $(seq 1 \"$FIND_ROUNDS\"); do\n  mapfile -t order < <(order_of 1)"
+  },
+  {
+    "name": "Time Find once per build",
+    "file": "scripts/measure.sh",
+    "suite": "script",
+    "script": "scripts/test-measure.sh",
+    "old": "for round in $(seq 1 \"$FIND_ROUNDS\"); do",
+    "new": "for round in 1; do"
+  },
+  {
+    "name": "Report one Find sample per build",
+    "file": "scripts/measure.sh",
+    "suite": "script",
+    "script": "scripts/test-measure.sh",
+    "old": "    find_next+=(\"$(spread <<<\"${FIND_NEXT[$label]:-}\")\")",
+    "new": "    find_next+=(\"$(tail -n 1 <<<\"${FIND_NEXT[$label]:-}\")\")"
+  },
+  {
+    "name": "Count every cold start as timed first",
+    "file": "scripts/measure.sh",
+    "suite": "script",
+    "script": "scripts/test-measure.sh",
+    "old": "      DRAWN_AT[\"$label|$position\"]+=",
+    "new": "      DRAWN_AT[\"$label|0\"]+="
+  },
+  {
+    "name": "Count every large-multiline.csv start as timed first",
+    "file": "scripts/measure.sh",
+    "suite": "script",
+    "script": "scripts/test-measure.sh",
+    "old": "LARGE_DRAWN_AT[\"$label|$position\"]+=",
+    "new": "LARGE_DRAWN_AT[\"$label|0\"]+="
+  },
+  {
+    "name": "Use an odd number of cold start rounds",
+    "file": "scripts/measure.sh",
+    "suite": "script",
+    "script": "scripts/test-measure.sh",
+    "old": "ROUNDS=${ROUNDS:-6}",
+    "new": "ROUNDS=${ROUNDS:-5}"
+  },
+  {
+    "name": "Use an odd number of large file rounds",
+    "file": "scripts/measure.sh",
+    "suite": "script",
+    "script": "scripts/test-measure.sh",
+    "old": "LARGE_ROUNDS=${LARGE_ROUNDS:-8}",
+    "new": "LARGE_ROUNDS=${LARGE_ROUNDS:-7}"
+  },
+  {
+    "name": "Use an odd number of Find rounds",
+    "file": "scripts/measure.sh",
+    "suite": "script",
+    "script": "scripts/test-measure.sh",
+    "old": "FIND_ROUNDS=${FIND_ROUNDS:-4}",
+    "new": "FIND_ROUNDS=${FIND_ROUNDS:-3}"
+  }
+]
