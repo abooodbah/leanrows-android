@@ -307,6 +307,15 @@ Zoom did not exist before 0.2.0; it is measured with the settings sheet.
   sheets, the separators, Windows-1252 text and the three interface
   languages, and the text limit is UTF-8 or Windows-1252. The maintainer
   copies it to the Play listing.
+- The toolbar title shortens a long file name in the middle again (#54).
+  #50 put a text watcher on the title so the buttons give way again when
+  it changes. A watcher makes a TextView's text editable, and Android does
+  not shorten an editable single line in the middle, so from #50 on a long
+  name was cut at the side: `weather-stations.c` at full width on the
+  store screenshots of #53. The toolbar now sets the title and asks for
+  the layout itself. The 320 dp checks did not see it because they let a
+  file name in the title pass unchecked; now a name wider than its room
+  must carry the ellipsis in the middle.
 
 0.3.0, released 2026-11-18 (tag v0.3.0, GitHub release with the APK, the
 bundle and their `.sha256` files); after it, the Play description (#37)
@@ -405,8 +414,9 @@ and the README, site and screenshots (#38):
 
 ## In progress
 
-- Step 12, version 0.4.0: after the bump (#51), the tag, the release files
-  and the Play bundle run.
+- Releasing 0.4.0. Before the tag: the title fix (#54) and a check of
+  Find with no match against 0.3.0, merge by merge, in budgets runs on
+  scratch branches. The tag then goes on the last of these merges.
 
 ## Remaining
 
@@ -454,7 +464,8 @@ byte order mark (#42, JVM, run locally), the version (#43, run
 49537932709), separators (#44, run 49591773023), More > Separator (#45,
 run 49596562603), Windows-1252 (#46, run 49606308783), More > Encoding
 (#47, run 49610388615), the budgets order (#48, run 49621287707), `.xlsx`
-sorting (#49, run 49621374414) and the languages (#50, run 49625848636).
+sorting (#49, run 49621374414), the languages (#50, run 49625848636)
+and the title (#54, run 49672414759).
 "System ignores the phone's language" is caught only by the phone-language
 job, so it ran by hand on a scratch branch (run 49621744981): all three
 phones failed `LanguageTest.settingsFromBeforeTheLanguageChoiceFollowThePhone`.
