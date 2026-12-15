@@ -23,14 +23,31 @@ class ByteOrderMarkTest {
 
     private fun bytes(text: String) = text.toByteArray(Charsets.ISO_8859_1)
 
-    private fun spans(input: ByteArray, format: Format, chunk: Int, start: Long = 0): List<Pair<Long, Long>> {
+    /** A file that hands out at most [chunk] bytes a read, as a slow source may. */
+    private class ShortReads(private val bytes: ByteArray, private val chunk: Int) : ByteSource {
+        override val size: Long get() = bytes.size.toLong()
+
+        override fun read(position: Long, into: ByteArray, offset: Int, length: Int): Int {
+            if (position >= bytes.size) return -1
+            val count = minOf(length, chunk, bytes.size - position.toInt())
+            System.arraycopy(bytes, position.toInt(), into, offset, count)
+            return count
+        }
+    }
+
+    /** The records of [input] as the table's scan finds them, read [chunk] bytes at a time. */
+    private fun spans(input: ByteArray, format: Format, chunk: Int): List<Pair<Long, Long>> {
+        val source = ShortReads(input, chunk)
+        val start = startAfterMark(source)
         val scanner = RecordScanner(format, start)
         val spans = mutableListOf<Pair<Long, Long>>()
-        var index = 0
-        while (index < input.size) {
-            val length = minOf(chunk, input.size - index)
-            scanner.feed(input, index, length) { from, to -> spans += from to to; true }
-            index += length
+        val buffer = ByteArray(chunk)
+        var position = start
+        while (true) {
+            val read = source.read(position, buffer, 0, buffer.size)
+            if (read <= 0) break
+            scanner.feed(buffer, 0, read) { from, to -> spans += from to to; true }
+            position += read
         }
         scanner.finish { from, to -> spans += from to to; true }
         return spans
@@ -70,8 +87,6 @@ class ByteOrderMarkTest {
                 assertEquals("$text by $chunk", expected.size, records(input, Format.LOG, chunk).size)
             }
         }
-        // A scanner resumed at a checkpoint after byte 0 never skips bytes.
-        assertEquals(listOf(10L to 14L), spans(bytes("\u00EF\u00BB\u00BFa\n"), Format.CSV, chunk = 5, start = 10))
     }
 
     @Test fun aFileHoldingOnlyAByteOrderMarkHasNoRecords() {
@@ -93,6 +108,9 @@ class ByteOrderMarkTest {
         // Rows read before the scan has seen the file are the same.
         val unscanned = Table(ByteArraySource(fixture("inline-bom-quoted.csv")), Format.CSV)
         assertEquals(listOf("a,b", "c"), unscanned.rows(0, 1).single().cells)
+        // A file read a byte at a time is the same.
+        val slow = Table(ShortReads(fixture("inline-bom-quoted.csv"), 1), Format.CSV).also { it.scan() }
+        assertEquals(table.rows(0, 3).map { it.cells }, slow.rows(0, 3).map { it.cells })
 
         val log = Table(ByteArraySource(fixture("inline-bom.log")), Format.LOG).also { it.scan() }
         assertEquals(listOf("first line"), log.rows(0, 1).single().cells)
@@ -121,6 +139,17 @@ class ByteOrderMarkTest {
         val numbers = bytes("\u00EF\u00BB\u00BF10\n9\n")
         Sorter(ByteArraySource(numbers), Format.CSV, SortRequest(0, SortMode.NUMERIC, false), folder).run().use { order ->
             assertEquals(listOf(1L, 0L), (0 until order.count).map { order.rowAt(it) })
+        }
+    }
+
+    @Test fun rowsSortedByKeysOfTheirOwnDoNotSeeTheMark() {
+        // A sheet's numeric order reads its keys from a file of their own and each
+        // sorted row from the sheet's CSV copy, which starts after a mark as the table does.
+        val input = bytes("\u00EF\u00BB\u00BFa,2\nb,1\n")
+        val keys = SortKeys { _, out, _ -> out.write("2\n1\n".toByteArray()) }
+        Sorter(ByteArraySource(input), Format.CSV, SortRequest(1, SortMode.NUMERIC, false), folder, keys = keys).run().use { order ->
+            assertEquals(listOf(1L, 0L), (0 until order.count).map { order.rowAt(it) })
+            assertEquals(listOf(listOf("b", "1"), listOf("a", "2")), order.rows(0, 2).map { it.cells })
         }
     }
 

@@ -89,5 +89,12 @@
     "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Sort.kt",
     "old": "        val file = scratch(\"keys\")",
     "new": "        val file = Scratch(RandomAccessFile(File.createTempFile(\"sort-keys-\", \".bin\", folder).also { it.deleteOnExit() }, \"rw\"), this)"
+  },
+  {
+    "name": "Sorted sheet rows start at a byte order mark",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Sort.kt",
+    "old": "    private var position = startAfterMark(source)\n",
+    "new": "    private var position = 0L\n"
   }
 ]
