@@ -41,6 +41,9 @@ jobs:
       - name: Check the release workflow attests its files
         run: python3 scripts/check-release-workflow.py
 
+      - name: Check that the budgets script alternates the builds
+        run: bash scripts/test-measure.sh
+
       - name: Lint, unit tests, release APK and bundle
         run: ./gradlew --no-daemon -PdebugSignRelease lint testDebugUnitTest assembleRelease bundleRelease
 

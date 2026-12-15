@@ -270,6 +270,14 @@ Zoom did not exist before 0.2.0; it is measured with the settings sheet.
   "(chosen)". Excel sheets are not text files, so the item is greyed for
   them. A chosen separator and a chosen encoding keep each other, and
   turning the phone keeps both.
+- The budgets job flips the order of the builds every round (#48): main
+  was always timed before the branch, and #45, #46 and #47, which changed
+  nothing on the way to the first rows, read 11% to 20% slower on rows
+  drawn. `scripts/measure.sh` now times them in the given order in odd
+  rounds and reversed in even rounds: 18 cold starts per build in six
+  rounds, the large files in eight rounds and Find in four, with each
+  build's median when timed first and second. `scripts/test-measure.sh`
+  checks the order with a stand-in adb, and CI runs it.
 - Sorting `.xlsx` sheets (#49), as in desktop 0.8.0: a tapped column
   title sorts a sheet as it sorts a CSV file, with Restore and Cancel.
   Text order compares the text the sheet shows. Numeric order uses the
@@ -472,6 +480,57 @@ release workflow check (#33, by hand). The tables are in the pull requests.
   (#44). The desktop always has a file name.
 
 ## Measured numbers
+
+The flipped order (#48) on two builds of the same app code: main against
+#48, which changed only the scripts (run 49621299021, 18 cold starts, 8
+large-file rounds and 4 Find rounds per build). The 11% does not stay:
+rows drawn minus the empty app reads 6.8% apart, and up to about 7% there
+is noise on this emulator. Find next and the format-choosing time move
+more than 10% on the same code, inside their ranges:
+
+| Measure | main | #48 |
+| --- | ---: | ---: |
+| Release APK, all ABIs (bytes) | 235,200 | 235,272 |
+| Cold start to rows drawn, weather-stations.csv (ms, median of 18) | 861.5 (715 to 1,007) | 882 (737 to 1,020) |
+| The same, minus an empty app's first frame (ms) | 309 | 330 |
+| The same, timed first in its round (ms, median of 9) | 880 | 888 |
+| The same, timed second in its round (ms, median of 9) | 840 | 874 |
+| large-multiline.csv drawn (ms, median of 8) | 920.5 (811 to 979) | 872 (841 to 966) |
+| PSS after large-multiline.csv (KB) | 26,108.5 | 26,298.5 |
+| Choosing the format, large-multiline.csv (us) | 8,048.5 (5,249 to 36,979) | 10,368.5 (6,231 to 20,356) |
+| Find next, no match, large-multiline.csv (ms, median of 4) | 259.5 (250 to 299) | 288.5 (266 to 330) |
+| Find previous, no match, large-multiline.csv (ms, median of 4) | 145 (108 to 154) | 140.5 (116 to 166) |
+| Janky frames over 10 swipes, share (software GPU) | 56.01% | 55.01% |
+| Sort 1,000,001 rows, text (ms) | 878 | 878 |
+
+Windows-1252 text (#46) again with the flipped order, before against
+after (#45's merge against #46's merge with this script, run 49614280650,
+8 large-file rounds, 18 cold starts and 4 Find rounds per build). Rows
+drawn and Find are no slower after #46; the one-sample Find numbers in
+#46's own run were noise:
+
+| Measure | before #46 | after #46 |
+| --- | ---: | ---: |
+| Cold start to rows drawn, weather-stations.csv (ms, median of 18) | 900 (818 to 1,016) | 884 (805 to 1,037) |
+| The same, minus an empty app's first frame (ms) | 331 | 314 |
+| large-multiline.csv drawn (ms, median of 8) | 942 (850 to 1,019) | 934 (857 to 1,057) |
+| Choosing the format, large-multiline.csv (us) | 11,677 (3,593 to 37,680) | 18,736 (4,937 to 39,687) |
+| Find next, no match, large-multiline.csv (ms, median of 4) | 258 (243 to 281) | 266 (230 to 306) |
+| Find previous, no match, large-multiline.csv (ms, median of 4) | 146 (140 to 155) | 131 (91 to 161) |
+
+More > Encoding (#47), main against the branch, budgets job on the API
+34 emulator, 7 rounds with main always first, median and range (run
+49610401366). Nothing on the way to the first rows changed:
+
+| Measure | main | #47 |
+| --- | ---: | ---: |
+| Release APK, all ABIs (bytes) | 234,588 | 235,272 |
+| Cold start to first frame, weather-stations.csv (ms, median of 9) | 692 | 686 |
+| Cold start to rows drawn, weather-stations.csv (ms, median of 9) | 818 (746 to 957) | 871 (775 to 959) |
+| large-multiline.csv drawn (ms) | 889 (789 to 939) | 891 (728 to 1,014) |
+| PSS after large-multiline.csv (KB) | 26,356 | 26,282 |
+| Janky frames over 10 swipes, share (software GPU) | 61.39% | 63.37% |
+| Sort 1,000,001 rows, text (ms) | 885 | 848 |
 
 Windows-1252 text (#46), main against the branch, budgets job on the API
 34 emulator, 7 alternating rounds, median and range (run 49606307807).
