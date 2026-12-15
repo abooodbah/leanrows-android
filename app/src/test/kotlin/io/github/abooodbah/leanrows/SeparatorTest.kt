@@ -161,6 +161,28 @@ class SeparatorTest {
         assertEquals(semicolon to sample, whole("a;b\r\n\r\nc;d\r\n\r\ne;f\r\n"))
     }
 
+    /**
+     * Not one of the desktop's tests; desktop 0.8.0 gives the same answers.
+     * Semicolons inside quoted fields are not separators, so the semicolon
+     * splits every record in two. Without the quotes, the semicolon and the
+     * comma both split every record unevenly, and the comma stays.
+     */
+    @Test fun separatorsInsideQuotesDoNotCount() {
+        assertEquals(semicolon to sample, whole("a;b,c\n1;\"x;y,z\"\n2;\"p,q,r\"\n3;\"s,t\"\n"))
+        assertEquals(comma to default, whole("a;b,c\n1;x;y,z\n2;p,q,r\n3;s,t\n"))
+    }
+
+    /**
+     * Not one of the desktop's tests; desktop 0.8.0 gives the same answer.
+     * A title line of one field does not hide that 10 of 11 records have
+     * three fields, while the comma splits every record unevenly.
+     */
+    @Test fun aTitleLineDoesNotHideTheMostCommonCount() {
+        val input = StringBuilder("title,x\n")
+        for (row in 0 until 10) input.append(if (row % 2 == 0) "$row;a,b;c\n" else "$row;a,b,c;d\n")
+        assertEquals(semicolon to sample, whole(input.toString()))
+    }
+
     @Test fun separatorsMapToTheirBytesAndDialects() {
         for (separator in Separator.entries) {
             assertEquals(separator, Separator.fromByte(separator.byte))

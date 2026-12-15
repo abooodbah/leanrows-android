@@ -98,11 +98,11 @@
     "new": "isDigit(sample[index + 1])) betweenDigits += 0"
   },
   {
-    "name": "The smaller field count wins a tie of counts",
+    "name": "The first field count is taken, not the most common",
     "suite": "jvm",
     "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Separator.kt",
-    "old": "                if (run - at >= profile.matches) {",
-    "new": "                if (run - at > profile.matches) {"
+    "old": "                    profile.fields = counts[at]",
+    "new": "                    profile.fields = counts[0]"
   },
   {
     "name": "Quotes are not followed when counting fields",
