@@ -39,6 +39,27 @@ class ColumnsTest {
         assertEquals(150f, columns.widths[2], 0f)
     }
 
+    @Test fun aNewLanguageRetitlesTheColumnsAndOnlyWidensThem() {
+        val japanese = ColumnNames("行", "プレビュー", { "列 $it" })
+        val columns = columns()
+        columns.fit(listOf(row("a", "a much longer value", "b")))
+        columns.hide(2)
+        val before = columns.widths.copyOf()
+        columns.rename(japanese)
+        assertEquals(listOf("列 1", "列 2", "列 3"), columns.titles)
+        assertEquals("行", columns.names.row)
+        // Shorter titles leave the widths alone; the hidden column stays hidden.
+        assertArrayEquals(before, columns.widths, 0f)
+        assertTrue(columns.isHidden(2))
+        // A wider title widens its column, as a wider cell does.
+        columns.rename(ColumnNames("Row", "Preview", { "Longer title $it" }))
+        assertArrayEquals(floatArrayOf(150f, 200f, 150f), columns.widths, 0f)
+
+        val preview = columns(preview = true)
+        preview.rename(japanese)
+        assertEquals(listOf("プレビュー"), preview.titles)
+    }
+
     @Test fun lineFormatsHaveOnePreviewColumn() {
         val columns = columns(preview = true)
         columns.fit(listOf(row("timestamp_ms=1 level=INFO")))
