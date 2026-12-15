@@ -286,6 +286,20 @@ Zoom did not exist before 0.2.0; it is measured with the settings sheet.
   empty cells last, compared with the phone's CSV numeric order. A numeric
   sort reads the sheet once more for the stored values, into a temporary
   file in the sort folder.
+- Simplified Chinese and Japanese (#50), as in desktop 0.7.0, with the
+  desktop's strings at its `v0.8.0` tag. `tools/l10n/generate.py` writes
+  `values-zh-rCN` and `values-ja` from the desktop's tables; no
+  translation was written for the phone, and the 47 strings that only the
+  phone has stay in English. The settings sheet has Language: System,
+  English, 简体中文, 日本語, saved next to the theme under the desktop's
+  names. System follows the phone's first language by the desktop's rule,
+  and `zh-SG` and `zh-Hans` get the Chinese table. Settings saved by 0.3.0
+  have no language and follow the phone. A choice applies at once and
+  keeps the file, the place, the sort and the hidden columns. At 320 dp the
+  toolbar buttons that do not fit move into the More menu, and Match case
+  moves to a second row. The bundle keeps the three languages in the base
+  APK. A CI job runs the System tests on emulators set to zh-CN, ja-JP and
+  zh-SG.
 
 0.3.0, released 2026-11-18 (tag v0.3.0, GitHub release with the APK, the
 bundle and their `.sha256` files); after it, the Play description (#37)
@@ -384,11 +398,12 @@ and the README, site and screenshots (#38):
 
 ## In progress
 
-- Step 11, Simplified Chinese and Japanese (branch `ccr-48c57e88-pl43xg-languages`).
+- Step 12, version 0.4.0: the bump pull request, then the tag, the
+  release files and the Play bundle run.
 
 ## Remaining
 
-- Steps 11 to 13 of the 0.4.0 plan, in order.
+- Steps 12 and 13 of the 0.4.0 plan, in order.
 - After the release and before the README and site: the manual CI
   measurement with base `v0.3.0` against `v0.4.0` on one runner (cold
   start, APK and bundle size, PSS after the large file, jank), recorded
@@ -426,6 +441,17 @@ Theme mutations: all caught (run 41989890809, see #20).
 columns (#32, device run 44323386381; JVM run locally after Maven Central
 refused the CI job with HTTP 429), zoom (#34, run 44334946599), and the
 release workflow check (#33, by hand). The tables are in the pull requests.
+
+0.4.0 mutations, all caught: interface text (#41, run 49531719352), the
+byte order mark (#42, JVM, run locally), the version (#43, run
+49537932709), separators (#44, run 49591773023), More > Separator (#45,
+run 49596562603), Windows-1252 (#46, run 49606308783), More > Encoding
+(#47, run 49610388615), the budgets order (#48, run 49621287707), `.xlsx`
+sorting (#49, run 49621374414) and the languages (#50, run 49625848636).
+"System ignores the phone's language" is caught only by the phone-language
+job, so it ran by hand on a scratch branch (run 49621744981): all three
+phones failed `LanguageTest.settingsFromBeforeTheLanguageChoiceFollowThePhone`.
+The tables are in the pull requests.
 
 ## Known gaps
 
@@ -478,8 +504,45 @@ release workflow check (#33, by hand). The tables are in the pull requests.
 - A semicolon or pipe file that arrives with no name and no CSV content
   type is still sniffed for commas and tabs only, and opens as text lines
   (#44). The desktop always has a file name.
+- `SeparatorTableTest.aLargeSemicolonFileScrollsToItsLastRowAndKeepsItsColumnsWhenRotated`
+  timed out once on the API 34 emulator waiting for row 200,001 (run
+  49614280650), as `CopyRowTest` does sometimes, and
+  `ChooseEncodingTest.aLargeFileIsReadAgainInTheChosenEncodingAndKeepsItWhenRotated`
+  failed once in a mutation run with a mutation it does not reach (run
+  49621374414).
+- An `.xlsx` sort compares whole cells, as the phone's CSV sort does; the
+  desktop cuts its keys at 1 KiB per cell (#49). The time to sort a sheet
+  is not in the budgets job.
+- 47 strings that only the phone has are English in the Chinese and
+  Japanese interface, among them a few status words and what TalkBack
+  reads for a row and a cell (#50). The pull request lists them.
+- System looks at the phone's first language only, as the desktop looks at
+  one system language. Han characters are drawn in the forms of the
+  phone's locale, not of the chosen language.
+- The result of the last Find in the status line gives way to the plain
+  status when the language changes.
 
 ## Measured numbers
+
+Sorting `.xlsx` sheets (#49), main against the branch, budgets job on the
+API 34 emulator in the flipped order (run 49625621051). Nothing on the way
+to a CSV file's first rows changed; the format-choosing time of
+giant-record.csv moved by 10 ms in code this change does not touch. The
+time to sort a sheet is not measured:
+
+| Measure | main | #49 |
+| --- | ---: | ---: |
+| Release APK, all ABIs (bytes) | 235,200 | 236,268 |
+| Cold start to rows drawn, weather-stations.csv (ms, median of 18) | 911.5 (808 to 1,017) | 901.5 (806 to 1,073) |
+| The same, minus an empty app's first frame (ms) | 339 | 329 |
+| large-multiline.csv drawn (ms, median of 8) | 917 (842 to 1,103) | 933.5 (853 to 1,023) |
+| PSS after large-multiline.csv (KB) | 26,273 | 26,275.5 |
+| Choosing the format, giant-record.csv (us) | 11,354.5 (7,004 to 22,582) | 21,160.5 (11,119 to 76,404) |
+| Find next, no match, large-multiline.csv (ms, median of 4) | 294.5 (259 to 319) | 319 (278 to 345) |
+| Janky frames over 10 swipes, share (software GPU) | 65.09% | 65.67% |
+| Sort 1,000,001 rows, text (ms) | 897 | 756 |
+| large-weather.xlsx written as CSV (ms, median of 3) | 2,551 | 2,591 |
+| large-weather.xlsx rows drawn (ms, median of 3) | 2,988 | 3,087 |
 
 The flipped order (#48) on two builds of the same app code: main against
 #48, which changed only the scripts (run 49621299021, 18 cold starts, 8
