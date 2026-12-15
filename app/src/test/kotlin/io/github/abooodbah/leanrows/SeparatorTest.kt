@@ -155,6 +155,12 @@ class SeparatorTest {
         assertEquals(semicolon to sample, whole(input.toString()))
     }
 
+    /** Not one of the desktop's tests: rule 2 of ADR 0006 says an empty record does not count. */
+    @Test fun emptyLinesBetweenRowsDoNotCount() {
+        assertEquals(semicolon to sample, whole("a;b\n\nc;d\n\ne;f\n"))
+        assertEquals(semicolon to sample, whole("a;b\r\n\r\nc;d\r\n\r\ne;f\r\n"))
+    }
+
     @Test fun separatorsMapToTheirBytesAndDialects() {
         for (separator in Separator.entries) {
             assertEquals(separator, Separator.fromByte(separator.byte))
