@@ -3,6 +3,7 @@ package io.github.abooodbah.leanrows
 import java.io.Closeable
 import java.io.File
 import java.io.IOException
+import java.io.OutputStream
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
@@ -42,6 +43,16 @@ class SortLimits(
 enum class SortPhase { READING, MERGING, FINISHING }
 
 /**
+ * Sort keys that are not the shown text: an .xlsx sheet's stored values.
+ * [write] puts the key of [column] of each row on [out] as one CSV record,
+ * in row order, the same rows the sorted file has, and checks [cancelled]
+ * as it goes.
+ */
+fun interface SortKeys {
+    fun write(column: Int, out: OutputStream, cancelled: () -> Boolean)
+}
+
+/**
  * Sorts a whole file by one column without loading it, as desktop LeanRows
  * 0.4.0 does, with the same order: text compares the field's bytes, numbers
  * compare exactly (integers, decimals, exponents), numbers come first, then
@@ -60,19 +71,28 @@ class Sorter(
     private val request: SortRequest,
     private val folder: File,
     private val limits: SortLimits = SortLimits(),
+    /** Where the keys come from when they are not the file's own text; see [SortKeys]. */
+    private val keys: SortKeys? = null,
 ) {
-    private val compare = EntryCompare(source, format, request)
+    private lateinit var compare: EntryCompare
     private val opened = ArrayList<Scratch>()
     private var diskUsed = 0L
     private var lastSpaceCheck = 0L
 
     /** Bytes read from the file to break ties between long keys, for the measurements. */
-    val fallbackBytes: Long get() = compare.fallbackBytes
+    val fallbackBytes: Long get() = if (::compare.isInitialized) compare.fallbackBytes else 0
 
     fun run(cancelled: () -> Boolean = { false }, progress: (SortPhase, Long, Long) -> Unit = { _, _, _ -> }): SortedOrder {
         folder.mkdirs()
         try {
-            val read = readRuns(cancelled, progress)
+            // Keys from elsewhere are written first, one CSV field per row,
+            // to a file of its own that counts against the limit like the others.
+            val keyFile = keys?.let { writeKeys(it, cancelled) }
+            val keySource = keyFile?.source() ?: source
+            val keyFormat = if (keyFile != null) Format.CSV else format
+            val keyRequest = if (keyFile != null) request.copy(column = 0) else request
+            compare = EntryCompare(keySource, keyFormat, keyRequest)
+            val read = readRuns(keySource, keyFormat, keyRequest, keyFile != null, cancelled, progress)
             val memory = read.memory
             if (memory != null) {
                 // Everything fit in memory: no run file at all.
@@ -115,15 +135,28 @@ class Sorter(
 
     private class Read(val total: Long, val memory: RunBuffer?, val file: Scratch?, val runs: List<Run>)
 
-    /** Reads the file once, from start to end, writing sorted runs when memory is full. */
-    private fun readRuns(cancelled: () -> Boolean, progress: (SortPhase, Long, Long) -> Unit): Read {
+    /**
+     * Reads the keys once, from start to end, writing sorted runs when memory
+     * is full. Keys from a file of their own take each row's place in the
+     * sorted file from [SpanReader].
+     */
+    private fun readRuns(
+        keySource: ByteSource,
+        keyFormat: Format,
+        keyRequest: SortRequest,
+        ownKeys: Boolean,
+        cancelled: () -> Boolean,
+        progress: (SortPhase, Long, Long) -> Unit,
+    ): Read {
         val buffer = RunBuffer(limits.runBytes)
         val runs = ArrayList<Run>()
         var file: Scratch? = null
         var total = 0L
         // A byte order mark at byte 0 is not part of the first key, as in RecordScanner.
-        val start = if (startsWithMark()) UTF8_BOM.size.toLong() else 0L
-        val reader = KeyReader(format, request, start) { entry, length ->
+        val start = if (!ownKeys && startsWithMark()) UTF8_BOM.size.toLong() else 0L
+        val rows = if (ownKeys) SpanReader(source, format) else null
+        val reader = KeyReader(keyFormat, keyRequest, start) { entry, length ->
+            rows?.place(entry)
             if (!buffer.add(entry, length)) {
                 val out = file ?: scratch("runs").also { file = it }
                 runs += buffer.writeTo(out, compare)
@@ -136,13 +169,14 @@ class Sorter(
         var position = start
         while (true) {
             if (cancelled()) throw SortCancelled()
-            val read = source.read(position, chunk, 0, chunk.size)
+            val read = keySource.read(position, chunk, 0, chunk.size)
             if (read <= 0) break
             reader.feed(chunk, read)
             position += read
-            progress(SortPhase.READING, position, source.size)
+            progress(SortPhase.READING, position, keySource.size)
         }
         reader.finish()
+        rows?.finish()
         val out = file
         if (out == null) {
             buffer.sort(compare)
@@ -150,6 +184,31 @@ class Sorter(
         }
         runs += buffer.writeTo(out, compare)
         return Read(total, null, out, runs)
+    }
+
+    /** Writes [keys] to a new temporary file through its counted writer. */
+    private fun writeKeys(keys: SortKeys, cancelled: () -> Boolean): Scratch {
+        val file = scratch("keys")
+        val writer = file.writer()
+        val out = object : OutputStream() {
+            override fun write(byte: Int) = write(byteArrayOf(byte.toByte()), 0, 1)
+
+            override fun write(bytes: ByteArray, offset: Int, length: Int) {
+                // The writer takes at most its buffer at a time.
+                var at = offset
+                while (at < offset + length) {
+                    val step = minOf(KEY_WRITE_BYTES, offset + length - at)
+                    writer.write(bytes, at, step)
+                    at += step
+                }
+            }
+        }
+        keys.write(request.column, out) {
+            if (cancelled()) throw SortCancelled()
+            false
+        }
+        writer.flush()
+        return file
     }
 
     /** Whether the file's first bytes are a whole UTF-8 byte order mark. Part of one is data. */
@@ -288,6 +347,7 @@ class Sorter(
         const val KEY_BYTES = 256
         const val MAX_ENTRY = Entry.HEADER + Entry.EXTRA + KEY_BYTES
         private const val SPACE_CHECK_BYTES = 8L * 1024 * 1024
+        private const val KEY_WRITE_BYTES = 64 * 1024
 
         /** Free space a sort leaves on the device at its peak, as on the desktop. */
         const val MARGIN_BYTES = 64L * 1024 * 1024
@@ -402,7 +462,72 @@ internal class Scratch(private val file: RandomAccessFile, private val sorter: S
         }
     }
 
+    /** The file as a source to read keys from. */
+    fun source() = object : ByteSource {
+        override val size: Long get() = channel.size()
+
+        override fun read(position: Long, into: ByteArray, offset: Int, length: Int): Int = this@Scratch.read(position, into, offset, length)
+    }
+
     override fun close() = file.close()
+}
+
+/**
+ * The records of the sorted file in order, for a sort whose keys come from
+ * a file of their own with one record per row: [place] puts the next
+ * record's place in the sorted file into an entry, so the sorted order
+ * reads its rows from there.
+ */
+private class SpanReader(private val source: ByteSource, format: Format) {
+    private val scanner = RecordScanner(format)
+    private val chunk = ByteArray(Table.CHUNK)
+    private var position = 0L
+    private var spans = LongArray(1024)
+    private var head = 0
+    private var tail = 0
+    private var ended = false
+    private val collect: (Long, Long) -> Boolean = { start, end ->
+        if (tail + 2 > spans.size) spans = spans.copyOf(spans.size * 2)
+        spans[tail++] = start
+        spans[tail++] = end
+        true
+    }
+
+    fun place(entry: ByteArray) {
+        while (head == tail) {
+            if (ended) throw SortException("The sheet has fewer rows than its sort keys.")
+            head = 0
+            tail = 0
+            val read = source.read(position, chunk, 0, chunk.size)
+            if (read <= 0) {
+                ended = true
+                scanner.finish(collect)
+            } else {
+                scanner.feed(chunk, 0, read, collect)
+                position += read
+            }
+        }
+        val start = spans[head++]
+        val end = spans[head++]
+        Entry.putLong(entry, 4, start)
+        Entry.putInt(entry, 12, minOf(end - start, Fields.MAX_RECORD_BYTES + 1L).toInt())
+    }
+
+    /** Checks that the sorted file has no rows left over. */
+    fun finish() {
+        if (head < tail) throw SortException("The sheet has more rows than its sort keys.")
+        while (!ended) {
+            val read = source.read(position, chunk, 0, chunk.size)
+            if (read <= 0) {
+                ended = true
+                scanner.finish(collect)
+            } else {
+                scanner.feed(chunk, 0, read, collect)
+                position += read
+            }
+            if (head < tail) throw SortException("The sheet has more rows than its sort keys.")
+        }
+    }
 }
 
 /** Reads one run's entries in order through its own buffer. */

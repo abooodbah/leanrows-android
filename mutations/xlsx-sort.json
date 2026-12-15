@@ -7,20 +7,6 @@
     "new": "        if (request.column >= document.state.columns.titles.size || document.workbook != null) return\n"
   },
   {
-    "name": "Numeric order is offered for sheets",
-    "suite": "device",
-    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/MainActivity.kt",
-    "old": "isEnabled = !numeric || document.workbook == null",
-    "new": "isEnabled = true"
-  },
-  {
-    "name": "Text order is greyed for sheets too",
-    "suite": "device",
-    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/MainActivity.kt",
-    "old": "isEnabled = !numeric || document.workbook == null",
-    "new": "isEnabled = document.workbook == null"
-  },
-  {
     "name": "Restoring the order keeps the sort files open",
     "suite": "device",
     "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/MainActivity.kt",
@@ -47,5 +33,61 @@
     "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Sort.kt",
     "old": "        inverseFile.close()\n",
     "new": "\n"
+  },
+  {
+    "name": "Numeric order is greyed for sheets",
+    "suite": "device",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/MainActivity.kt",
+    "old": "            popup.menu.add(0, id, 0, sortItemTitle(id))\n",
+    "new": "            popup.menu.add(0, id, 0, sortItemTitle(id)).isEnabled = id != R.id.sort_numbers_ascending && id != R.id.sort_numbers_descending\n"
+  },
+  {
+    "name": "The app sorts a sheet's numbers by the shown text",
+    "suite": "device",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/MainActivity.kt",
+    "old": "val keys = if (request.mode == SortMode.NUMERIC) document.workbook?.book?.sortKeys(document.sheet) else null",
+    "new": "val keys: SortKeys? = null"
+  },
+  {
+    "name": "A date's key is its shown text, not its serial",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Xlsx.kt",
+    "old": "else -> dateText(stored, kind)?.let { if (serial) stored else it } ?: stored",
+    "new": "else -> dateText(stored, kind) ?: stored"
+  },
+  {
+    "name": "The keys come from the first column",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Xlsx.kt",
+    "old": "                                if (cellColumn == keyColumn) {",
+    "new": "                                if (cellColumn == 0) {"
+  },
+  {
+    "name": "The sorter ignores keys from elsewhere",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Sort.kt",
+    "old": "            val keyFile = keys?.let { writeKeys(it, cancelled) }",
+    "new": "            val keyFile: Scratch? = null"
+  },
+  {
+    "name": "Sorted rows are read from the keys file",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Sort.kt",
+    "old": "        Entry.putLong(entry, 4, start)\n",
+    "new": "\n"
+  },
+  {
+    "name": "Each row's length comes from the keys file",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Sort.kt",
+    "old": "        Entry.putInt(entry, 12, minOf(end - start, Fields.MAX_RECORD_BYTES + 1L).toInt())\n    }\n\n    /** Checks",
+    "new": "    }\n\n    /** Checks"
+  },
+  {
+    "name": "The keys file is not closed after the sort",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Sort.kt",
+    "old": "        val file = scratch(\"keys\")",
+    "new": "        val file = Scratch(RandomAccessFile(File.createTempFile(\"sort-keys-\", \".bin\", folder).also { it.deleteOnExit() }, \"rw\"), this)"
   }
 ]

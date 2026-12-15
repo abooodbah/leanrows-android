@@ -942,7 +942,7 @@ class MainActivity : Activity() {
     private fun showColumnMenu(column: Int) {
         val document = document ?: return
         val popup = PopupMenu(menuContext(), header)
-        if (column >= 0) addSortItems(popup, document)
+        if (column >= 0) addSortItems(popup)
         popup.menu.add(0, R.id.restore_order, 0, say(R.string.restore_order)).isEnabled = document.order != null
         val columns = document.state.columns
         if (column >= 0) popup.menu.add(0, R.id.hide_column, 0, say(R.string.hide_column)).isEnabled = columns.canHide(column)
@@ -969,7 +969,7 @@ class MainActivity : Activity() {
             popup.menu.add(0, R.id.go_to, 0, say(R.string.go_to_row))
             popup.menu.add(0, R.id.sort_by, 0, say(R.string.sort_by))
             val column = (document.sorting ?: document.order?.request)?.column
-            if (column != null) addSortItems(popup, document)
+            if (column != null) addSortItems(popup)
             popup.menu.add(0, R.id.restore_order, 0, say(R.string.restore_order)).isEnabled = document.order != null
             popup.menu.add(0, R.id.cancel_sort, 0, say(R.string.cancel_sort)).isEnabled = document.sorting != null
             val columns = document.state.columns
@@ -984,16 +984,9 @@ class MainActivity : Activity() {
         showPopup(popup, document, column = -1)
     }
 
-    /**
-     * A sheet sorts its CSV copy, which holds the text the table shows. Its
-     * numeric order is greyed for now: whether it follows the shown text, as
-     * for CSV files, or the stored number, as desktop 0.8.0 sorts dates and
-     * times, is not decided yet.
-     */
-    private fun addSortItems(popup: PopupMenu, document: Document) {
+    private fun addSortItems(popup: PopupMenu) {
         for (id in listOf(R.id.sort_text_ascending, R.id.sort_text_descending, R.id.sort_numbers_ascending, R.id.sort_numbers_descending)) {
-            val numeric = id == R.id.sort_numbers_ascending || id == R.id.sort_numbers_descending
-            popup.menu.add(0, id, 0, sortItemTitle(id)).isEnabled = !numeric || document.workbook == null
+            popup.menu.add(0, id, 0, sortItemTitle(id))
         }
     }
 
@@ -1214,7 +1207,11 @@ class MainActivity : Activity() {
             // scripts/measure.sh reads this line.
             Log.i(TAG, "sort started")
             var shown = 0L
-            val sorter = Sorter(table.source, table.format, request, folder)
+            // A sheet sorts its CSV copy, which holds the text the table shows.
+            // Numeric order reads the stored values from the workbook instead,
+            // as desktop 0.8.0 does, so dates and times sort in time order.
+            val keys = if (request.mode == SortMode.NUMERIC) document.workbook?.book?.sortKeys(document.sheet) else null
+            val sorter = Sorter(table.source, table.format, request, folder, keys = keys)
             val order = try {
                 sorter.run(cancelled) { phase, done, total ->
                     val now = SystemClock.uptimeMillis()

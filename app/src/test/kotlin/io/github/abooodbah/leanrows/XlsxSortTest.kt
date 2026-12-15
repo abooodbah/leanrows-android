@@ -16,9 +16,12 @@ import java.nio.file.Files
  * way of showing a sheet: the app writes the sheet as CSV into its cache, one
  * record per row with the text it shows, and sorts that copy as it sorts any
  * CSV file. The desktop's own workbooks are in the fixtures under the same
- * names. Expected orders come from the text the phone shows, which differs
- * from the desktop's for two 1900 dates (see docs/XLSX.md); text order
- * ascending is the same as the desktop's for the Types sheet.
+ * names. Text order compares the text the phone shows, which differs from
+ * the desktop's for two 1900 dates (see docs/XLSX.md); text order ascending
+ * is the same as the desktop's for the Types sheet. Numeric order uses the
+ * stored values, as on the desktop: numbers by their value, dates and times
+ * by their serial, then booleans, errors and other text in text order, then
+ * empty cells.
  */
 class XlsxSortTest {
     private val fixtures = File("src/sharedTest/fixtures/xlsx")
@@ -41,6 +44,21 @@ class XlsxSortTest {
         Sorter(table.source, table.format, SortRequest(column, mode, descending), File(folder, "sort")).run()
 
     private fun ranks(order: SortedOrder): List<Long> = (0 until order.count).map { order.rowAt(it) }
+
+    /** Sheet [sheet] of [name] in numeric order, with its keys read from the workbook's stored values. */
+    private fun sortNumbers(
+        name: String,
+        sheet: Int,
+        column: Int,
+        descending: Boolean = false,
+        cancelled: () -> Boolean = { false },
+    ): SortedOrder {
+        val table = sheet(name, sheet)
+        return XlsxBook.open(File(fixtures, name)).use { book ->
+            Sorter(table.source, table.format, SortRequest(column, SortMode.NUMERIC, descending), File(folder, "sort"), keys = book.sortKeys(sheet))
+                .run(cancelled)
+        }
+    }
 
     /** Open files under [where], deleted or not, as /proc/self/fd sees them. */
     private fun openFiles(where: File): Int {
@@ -74,6 +92,57 @@ class XlsxSortTest {
         // the empty cell stays last, as in a CSV file.
         sort(table, 1, descending = true).use { order ->
             assertEquals(listOf<Long>(0, 1, 16, 18, 5, 6, 2, 24, 8, 7, 11, 10, 20, 21, 19, 22, 17, 13, 9, 25, 3, 12, 4, 23, 14, 15), ranks(order))
+        }
+    }
+
+    @Test fun numericOrderUsesStoredNumbersSoDatesSortInTimeOrder() {
+        // The desktop's expected orders. Numbers first: dates, times and
+        // date-times by their serial, text that reads as a number ("007") as
+        // that number. Then text, booleans and errors in text order, then the
+        // empty cell.
+        sortNumbers("openpyxl-features.xlsx", 0, 1).use { order ->
+            assertEquals(listOf<Long>(23, 4, 22, 12, 9, 3, 17, 25, 2, 19, 20, 21, 13, 10, 11, 7, 8, 24, 14, 6, 5, 18, 16, 1, 0, 15), ranks(order))
+        }
+        // Descending reverses the numbers and the text; the empty cell stays last.
+        sortNumbers("openpyxl-features.xlsx", 0, 1, descending = true).use { order ->
+            assertEquals(listOf<Long>(24, 8, 7, 11, 10, 13, 21, 20, 19, 2, 25, 17, 3, 9, 12, 22, 4, 23, 0, 1, 16, 18, 5, 6, 14, 15), ranks(order))
+        }
+    }
+
+    @Test fun numericOrderShowsTheShownCells() {
+        sortNumbers("openpyxl-features.xlsx", 0, 1).use { order ->
+            assertEquals(listOf("negative serial", "-1"), order.rows(0, 1)[0].cells)
+            // Serials 0, 59, 60 and 61 in time order, shown as the phone shows them.
+            val serials = listOf(2L, 9L, 10L, 11L).map { order.rows(it, 1)[0] }
+            assertEquals(listOf("1899-12-31", "1900-02-28", "1900-03-01", "1900-03-01"), serials.map { it.cells[1] })
+            assertEquals(listOf(23L, 20L, 21L, 22L), serials.map { it.number })
+            assertEquals(listOf("datetime", "2024-02-29 13:45:30"), order.rows(16, 1)[0].cells)
+        }
+    }
+
+    @Test fun aWorkbookWith1904DatesSortsByItsSerials() {
+        // date-1904.xlsx: 0 "Day", 1 2026-01-01, 2 1904-01-02 (serial 1).
+        sortNumbers("date-1904.xlsx", 0, 0).use { order -> assertEquals(listOf<Long>(2, 1, 0), ranks(order)) }
+        // Descending reverses the dates; the text title still follows them.
+        sortNumbers("date-1904.xlsx", 0, 0, descending = true).use { order -> assertEquals(listOf<Long>(1, 2, 0), ranks(order)) }
+    }
+
+    @Test fun aLargeSheetSortsByItsStoredNumbers() {
+        // Column F of large-weather.xlsx, the temperature, as stored numbers;
+        // the title "temperature_c" is text and follows them.
+        val expected = File(fixtures, "expected/large-weather.xlsx.0.jsonl").readLines().map { JSONArray(it).getString(5) }
+        val numbers = expected.map { it.toBigDecimalOrNull() }
+        for (descending in listOf(false, true)) {
+            val want = expected.indices.sortedWith { a, b ->
+                val x = numbers[a]
+                val y = numbers[b]
+                when {
+                    x == null || y == null -> (x == null).compareTo(y == null)
+                    descending -> y.compareTo(x)
+                    else -> x.compareTo(y)
+                }
+            }.map { it.toLong() }
+            sortNumbers("large-weather.xlsx", 0, 5, descending).use { order -> assertEquals("descending $descending", want, ranks(order)) }
         }
     }
 
@@ -159,6 +228,20 @@ class XlsxSortTest {
         try {
             Sorter(table.source, table.format, SortRequest(1, SortMode.TEXT, false), sortFolder, SortLimits(runBytes = Sorter.MAX_ENTRY * 64))
                 .run(cancelled = { ++checks > 3 })
+            fail("the sort was not cancelled")
+        } catch (expected: SortCancelled) {
+        }
+        assertEquals(0, openFiles(sortFolder))
+        assertEquals(emptyList<String>(), sortFolder.list()!!.toList())
+
+        // Numeric order writes the stored values to a file of its own first:
+        // it is closed with the sort, and when the sort is cancelled while it
+        // is written.
+        sortNumbers("large-weather.xlsx", 0, 5).use { assertTrue(openFiles(sortFolder) > 0) }
+        assertEquals(0, openFiles(sortFolder))
+        checks = 0
+        try {
+            sortNumbers("large-weather.xlsx", 0, 5, cancelled = { ++checks > 1_000 }).close()
             fail("the sort was not cancelled")
         } catch (expected: SortCancelled) {
         }

@@ -55,7 +55,23 @@ class XlsxBook private constructor(
         out: OutputStream,
         cancelled: () -> Boolean = { false },
         progress: (Long) -> Unit = {},
-    ): Long {
+    ): Long = write(index, out, cancelled, progress, keyColumn = -1)
+
+    /**
+     * Writes the numeric sort key of [column] of sheet [index] to [out], one
+     * CSV record per row, the same rows as [writeCsv]: the stored serial of
+     * a date, time or date-time, as desktop 0.8.0 sorts them, and the shown
+     * text of every other cell. Returns the number of rows.
+     */
+    fun writeKeys(index: Int, column: Int, out: OutputStream, cancelled: () -> Boolean = { false }): Long =
+        write(index, out, cancelled, {}, keyColumn = column)
+
+    /** The numeric sort keys of sheet [index], for [Sorter]. */
+    fun sortKeys(index: Int) = SortKeys { column, out, cancelled -> writeKeys(index, column, out, cancelled) }
+
+    /** Writes every cell, or with [keyColumn] at 0 or more only that column's sort key. */
+    private fun write(index: Int, out: OutputStream, cancelled: () -> Boolean, progress: (Long) -> Unit, keyColumn: Int): Long {
+        val keys = keyColumn >= 0
         val sheet = sheets[index]
         val strings = shared ?: readSharedStrings().also { shared = it }
         val styles = kinds ?: readStyles().also { kinds = it }
@@ -63,6 +79,7 @@ class XlsxBook private constructor(
         var written = 0L
         parse(sheet.part) { xml ->
             var cells = ArrayList<String>()
+            var key = ""
             var column = 0
             var nextRow = 1L
             var rowNumber = 0L
@@ -92,6 +109,7 @@ class XlsxBook private constructor(
                                 nextRow++
                             }
                             cells = ArrayList()
+                            key = ""
                             column = 0
                         }
                         "c" -> if (inSheetData) {
@@ -122,14 +140,20 @@ class XlsxBook private constructor(
                         "r" -> inRun = false
                         "rPh" -> inPhonetic = false
                         "c" -> if (inSheetData) {
-                            while (cells.size < cellColumn) cells.add("")
-                            val text = cellText(cellType, cellStyle, value?.toString(), inline?.toString(), strings, styles)
-                            if (cellColumn < cells.size) cells[cellColumn] = text else cells.add(text)
+                            if (keys) {
+                                if (cellColumn == keyColumn) {
+                                    key = cellText(cellType, cellStyle, value?.toString(), inline?.toString(), strings, styles, serial = true)
+                                }
+                            } else {
+                                while (cells.size < cellColumn) cells.add("")
+                                val text = cellText(cellType, cellStyle, value?.toString(), inline?.toString(), strings, styles)
+                                if (cellColumn < cells.size) cells[cellColumn] = text else cells.add(text)
+                            }
                             column = cellColumn + 1
                         }
                         "row" -> if (inSheetData) {
                             if (cancelled()) throw IOException("cancelled")
-                            for (cell in cells) writer.cell(cell)
+                            if (keys) writer.cell(key) else for (cell in cells) writer.cell(cell)
                             writer.endRow()
                             written++
                             if (written % 10_000 == 0L) progress(written)
@@ -151,6 +175,7 @@ class XlsxBook private constructor(
         inline: String?,
         strings: List<String>,
         styles: List<DateKind>,
+        serial: Boolean = false,
     ): String = when (type) {
         "s" -> value?.trim()?.toIntOrNull()?.let { strings.getOrNull(it) }.orEmpty()
         "inlineStr" -> inline.orEmpty()
@@ -166,7 +191,8 @@ class XlsxBook private constructor(
             when {
                 stored.isNullOrEmpty() -> ""
                 kind == DateKind.NONE -> stored
-                else -> dateText(stored, kind) ?: stored
+                // A sort key keeps the serial of a date or time it shows.
+                else -> dateText(stored, kind)?.let { if (serial) stored else it } ?: stored
             }
         }
     }
