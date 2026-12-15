@@ -4,6 +4,8 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.content.res.Resources
 import android.os.LocaleList
+import android.os.ParcelFileDescriptor
+import android.util.Log
 import android.view.View
 import android.view.ViewGroup
 import android.widget.RadioButton
@@ -13,6 +15,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -31,8 +34,10 @@ class LanguageTest {
     private val context = instrumentation.targetContext
     private val preferences get() = context.getSharedPreferences(SavedSettings.FILE, 0)
 
-    private fun shell(command: String) {
-        instrumentation.uiAutomation.executeShellCommand(command).close()
+    /** Runs [command] and waits for it to finish, so a size change has happened when it returns. */
+    private fun shell(command: String): String {
+        val output = instrumentation.uiAutomation.executeShellCommand(command)
+        return ParcelFileDescriptor.AutoCloseInputStream(output).bufferedReader().use { it.readText() }
     }
 
     @Before @After fun defaults() {
@@ -70,9 +75,33 @@ class LanguageTest {
         assertEquals("Find", resourcesFor("zh-TW").getString(R.string.find))
     }
 
+    /** The ids of the toolbar buttons that gave way. */
+    private fun Viewer.gaveWay(): List<Int> = onActivity { activity -> activity.findViewById<ToolbarLayout>(R.id.toolbar).gaveWay.map { it.id } }
+
+    /**
+     * Opens the settings sheet as a user would: with its button, or from
+     * the More menu when the button gave way on a narrow screen.
+     */
     private fun Viewer.openSettings() {
-        onActivity { it.findViewById<View>(R.id.settings).performClick() }
+        if (onActivity { it.findViewById<View>(R.id.settings).isShown }) {
+            onActivity { it.findViewById<View>(R.id.settings).performClick() }
+        } else {
+            onActivity { it.findViewById<View>(R.id.more).performClick() }
+            waitFor("the More menu") { it.popupForTest != null }
+            onActivity { activity ->
+                val popup = activity.popupForTest!!
+                assertTrue("Settings in the More menu", popup.menu.findItem(R.id.settings) != null)
+                popup.menu.performIdentifierAction(R.id.settings, 0)
+                popup.dismiss()
+            }
+        }
         waitFor("the settings sheet") { it.settingsForTest?.isShowing == true }
+    }
+
+    /** The table's column titles once the first rows have been read. */
+    private fun Viewer.titles(): List<String> {
+        waitFor("the column titles") { it.stateForTest?.columns?.titles?.isNotEmpty() == true }
+        return onActivity { it.stateForTest!!.columns.titles }
     }
 
     private fun Viewer.sheetText(id: Int): String = onActivity { it.settingsForTest!!.findViewById<TextView>(id).text.toString() }
@@ -87,6 +116,7 @@ class LanguageTest {
     @Test
     fun theSettingsSheetChangesTheLanguageAtOnceAndKeepsThePlace() = Viewer.view("file/desktop/weather-stations.csv").use { viewer ->
         viewer.waitForScan()
+        viewer.titles()
         // A sorted view, scrolled down: the status line and the titles have words in them.
         viewer.onActivity { it.findViewById<HeaderView>(R.id.header).listener!!.tapped(1) }
         viewer.waitFor("the sort") { it.sortedForTest != null }
@@ -147,7 +177,7 @@ class LanguageTest {
             assertEquals(LanguageChoice.JAPANESE, viewer.onActivity { it.languageForTest })
             assertEquals(Theme.DUSK, viewer.onActivity { it.themeForTest })
             assertEquals("検索", viewer.buttonText(R.id.find))
-            assertEquals("列 1", viewer.onActivity { it.stateForTest!!.columns.titles[0] })
+            assertEquals("列 1", viewer.titles()[0])
             viewer.openSettings()
             assertTrue(viewer.onActivity { it.settingsForTest!!.findViewById<RadioButton>(R.id.language_japanese).isChecked })
         }
@@ -166,7 +196,7 @@ class LanguageTest {
                 assertEquals(Theme.DIM, viewer.onActivity { it.themeForTest })
                 assertEquals(1.1, viewer.onActivity { it.zoomForTest }, 0.001)
                 assertEquals("Find", viewer.buttonText(R.id.find))
-                assertEquals("Column 1", viewer.onActivity { it.stateForTest!!.columns.titles[0] })
+                assertEquals("Column 1", viewer.titles()[0])
                 // An English phone: the activity keeps the resources Android picked.
                 assertTrue(viewer.onActivity { it.wordsForTest === it.resources })
             }
@@ -240,7 +270,8 @@ class LanguageTest {
             if (view is TextView) {
                 val shown = view.text.ifEmpty { view.hint ?: "" }.toString()
                 if (shown.isNotEmpty()) {
-                    val what = "${name(view)} \"$shown\""
+                    // One line each, so the whole list shows in the test log.
+                    val what = "${name(view)} \"${shown.replace('\n', ' ').take(48)}\""
                     val innerWidth = view.width - view.compoundPaddingLeft - view.compoundPaddingRight
                     val innerHeight = view.height - view.compoundPaddingTop - view.compoundPaddingBottom
                     val layout = view.layout
@@ -250,9 +281,15 @@ class LanguageTest {
                     } else if (layout == null) {
                         problems += "$what: not laid out"
                     } else {
+                        // A file name in the title is shortened in the middle, as in English,
+                        // but keeps some room; the app's name shows whole.
+                        val fileName = view.id == R.id.title && shown != view.resources.getString(R.string.app_name)
+                        val minimum = minOf(view.paint.measureText(shown), 64 * view.resources.displayMetrics.density)
+                        if (fileName && innerWidth + 1 < minimum) problems += "$what: $innerWidth px for a file name"
                         for (line in 0 until layout.lineCount) {
-                            if (layout.getEllipsisCount(line) > 0) problems += "$what: line ${line + 1} is cut with an ellipsis"
-                            val width = layout.getLineWidth(line)
+                            if (layout.getEllipsisCount(line) > 0 && !fileName) problems += "$what: line ${line + 1} is cut with an ellipsis"
+                            // Without the spaces at the end of a wrapped line, which are not drawn.
+                            val width = layout.getLineMax(line)
                             if (width > innerWidth + 1) problems += "$what: line ${line + 1} ${width.roundToInt()} px wide in $innerWidth px"
                         }
                         if (layout.height > innerHeight + 1) problems += "$what: ${layout.lineCount} lines ${layout.height} px high in $innerHeight px"
@@ -278,28 +315,57 @@ class LanguageTest {
         return problems
     }
 
-    /** The cut text on the screen and on the settings sheet if it is open, after the next layout. */
+    /**
+     * The cut text on the screen and on the settings sheet if it is open,
+     * after the next layout, and the toolbar buttons that gave way but are
+     * missing from the More menu.
+     */
     private fun Viewer.cutOnScreen(state: String): List<String> {
         waitFor("$state laid out") { activity ->
             !activity.window.decorView.isLayoutRequested && activity.settingsForTest?.window?.decorView?.isLayoutRequested != true
         }
-        return onActivity { activity ->
+        val cut = onActivity { activity ->
             cutText(activity.window.decorView) + (activity.settingsForTest?.let { cutText(it.window!!.decorView) } ?: emptyList())
-        }.map { "$state: $it" }
+        }
+        return (cut + missingFromMore()).map { "$state: $it" }.onEach { Log.w("LeanRows", "320 dp: $it") }
+    }
+
+    /** Buttons that gave way and that the More menu does not offer. The theme is in the settings sheet. */
+    private fun Viewer.missingFromMore(): List<String> {
+        val gaveWay = gaveWay().filter { it != R.id.theme }
+        if (gaveWay.isEmpty() || onActivity { it.settingsForTest?.isShowing == true }) return emptyList()
+        onActivity { it.findViewById<View>(R.id.more).performClick() }
+        waitFor("the More menu") { it.popupForTest != null }
+        val missing = onActivity { activity ->
+            val popup = activity.popupForTest!!
+            val missing = gaveWay.filter { popup.menu.findItem(it) == null }
+            popup.dismiss()
+            missing
+        }
+        waitFor("the More menu to close") { it.popupForTest == null }
+        return missing.map { "button ${context.resources.getResourceEntryName(it)} gave way and is not in the More menu" }
     }
 
     /**
      * The main screen and the settings sheet on a phone 320 dp wide, the
-     * narrowest Android allows, in [choice]: no text is cut. The title
-     * counts too, so the app's name and a short file name must show whole.
+     * narrowest Android allows, in [choice]: no text is cut, and toolbar
+     * buttons that gave way are in the More menu. The app's name in the
+     * title shows whole; a file name may be shortened in the middle, as in
+     * English, but keeps at least 64 dp.
      */
     private fun fitsIn320Dp(choice: LanguageChoice) {
         preferences.edit().putString("language", choice.key).commit()
         val density = context.resources.displayMetrics.density
-        shell("wm size ${(320 * density).roundToInt()}x${(640 * density).roundToInt()}")
+        val size = "${(320 * density).roundToInt()}x${(640 * density).roundToInt()}"
+        shell("wm size $size")
         val problems = mutableListOf<String>()
         Viewer.launch(Intent(Intent.ACTION_MAIN)).use { viewer ->
-            viewer.waitFor("320 dp") { (it.window.decorView.width / density).roundToInt() == 320 }
+            try {
+                viewer.waitFor("320 dp") { (it.window.decorView.width / density).roundToInt() == 320 }
+            } catch (error: AssertionError) {
+                val width = viewer.onActivity { it.window.decorView.width }
+                throw AssertionError("${error.message}; asked for $size, the window is $width px wide at $density px a dp; ${shell("wm size").trim()}")
+            }
             viewer.waitFor("the empty screen") { it.messageForTest != null }
             problems += viewer.cutOnScreen("the empty screen")
             viewer.openSettings()
@@ -307,6 +373,7 @@ class LanguageTest {
         }
         Viewer.view("file/desktop/inline-windows-1252.csv").use { viewer ->
             viewer.waitForScan()
+            viewer.titles()
             problems += viewer.cutOnScreen("a semicolon file in Windows-1252")
             viewer.onActivity { it.findViewById<View>(R.id.find).performClick() }
             viewer.waitFor("the find bar") { it.findViewById<View>(R.id.find_bar).visibility == View.VISIBLE }
@@ -314,7 +381,9 @@ class LanguageTest {
         }
         Viewer.view("file/xlsx/features.xlsx").use { viewer ->
             viewer.waitForScan()
-            viewer.waitFor("the Sheet button") { it.findViewById<View>(R.id.sheet).visibility == View.VISIBLE }
+            viewer.titles()
+            val sheet = viewer.onActivity { it.findViewById<View>(R.id.sheet) }
+            viewer.waitFor("the Sheet button or its More item") { sheet.isShown || sheet in it.findViewById<ToolbarLayout>(R.id.toolbar).gaveWay }
             problems += viewer.cutOnScreen("a workbook")
         }
         Viewer.view("file/sort/shuffled-1000000.csv").use { viewer ->
@@ -324,6 +393,24 @@ class LanguageTest {
             problems += viewer.cutOnScreen("a sort in progress")
         }
         assertEquals("${choice.key} at 320 dp", emptyList<String>(), problems)
+    }
+
+    /**
+     * In English at the emulator's own width, 411 dp, the screen is as
+     * before: every toolbar button shows and the find bar is one row.
+     */
+    @Test
+    fun englishAtFullWidthKeepsEveryButtonAndOneFindRow() {
+        Viewer.view("file/desktop/inline-windows-1252.csv").use { viewer ->
+            viewer.waitForScan()
+            viewer.onActivity { it.findViewById<View>(R.id.find).performClick() }
+            viewer.waitFor("the find bar laid out") { it.findViewById<View>(R.id.find_bar).isLaidOut && !it.window.decorView.isLayoutRequested }
+            assertEquals(emptyList<Int>(), viewer.gaveWay())
+            for (id in listOf(R.id.find, R.id.open, R.id.theme, R.id.settings, R.id.more)) {
+                assertTrue(context.resources.getResourceEntryName(id), viewer.onActivity { it.findViewById<View>(id).isShown })
+            }
+            assertFalse(viewer.onActivity { it.findViewById<FindBarLayout>(R.id.find_bar).twoRows })
+        }
     }
 
     @Test
