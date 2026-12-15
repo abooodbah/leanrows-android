@@ -3,6 +3,101 @@
 What changed in each release of LeanRows for Android. The notes for each
 GitHub release are the entry below, and the tag message has the same text.
 
+## 0.4.0 - 2026-12-15
+
+LeanRows for Android 0.4.0 opens CSV files separated by semicolons, tabs or
+pipes and text in Windows-1252, and sorts Excel sheets, as desktop
+LeanRows 0.8.0 does. Its interface is in Simplified Chinese and Japanese
+too, as the desktop's is since 0.7.0.
+
+Not public on Google Play yet. This build is for testing on a phone.
+
+### Separators
+
+- A `.csv` file separated by semicolons, tabs or pipes opens in columns.
+  The first 64 KiB of the file decide, with the desktop's rules. A first
+  line such as `sep=;` decides it and stays a row.
+- The status line names a separator that is not the comma, and says whether
+  it was detected, came from the `sep=` line or was chosen.
+- More > Separator reads the open CSV or TSV file again with a comma,
+  semicolon, tab or pipe. The file is not changed.
+
+### Text encodings
+
+- A file whose first 64 KiB are not UTF-8, and hold no UTF-8 character of
+  two or more bytes, is read as Windows-1252, as on the desktop. The status
+  line then names the encoding.
+- More > Encoding reads the open file again as UTF-8 or Windows-1252.
+- A UTF-8 byte order mark at the start of a file no longer shows in the
+  first cell, and a quote right after it opens the first field.
+
+### Sorting Excel sheets
+
+- A sheet sorts by a tapped column title, as a CSV file does. Text order
+  uses the text the sheet shows. Numeric order uses the stored values, so
+  dates and times sort in time order among the numbers; booleans, errors
+  and text follow, and empty cells come last.
+
+### Languages
+
+- The interface is in Simplified Chinese and Japanese too, with the
+  desktop's own text. Text that exists only on the phone is still in
+  English.
+- Settings > Language: System, English, 简体中文, 日本語. System follows the
+  phone. A choice applies at once and keeps the open file and the place in
+  it. Settings from 0.3.0 follow the phone, so an English phone sees no
+  change.
+- On a narrow screen, toolbar buttons that do not fit move into the More
+  menu, and Match case moves under the find box.
+
+### Settings
+
+- The settings sheet shows the app's version. There is no update check; the
+  app has no network access.
+
+### Measured
+
+On a GitHub Actions API 34 emulator (x86_64, no GPU), 0.3.0 and 0.4.0
+release builds measured the same way in one run, taking turns:
+
+| Measure | 0.3.0 | 0.4.0 |
+| --- | ---: | ---: |
+| Release APK, all ABIs (bytes) | 218,724 | 249,952 |
+| Cold start to rows drawn, weather-stations.csv (ms, median of 18) | 817.5 | 758.5 |
+| The same, minus an empty app's first frame (ms) | 351 | 292 |
+| large-multiline.csv (100,001 rows) drawn after a cold start (ms, median of 8) | 850 | 803 |
+| shuffled-1000000.csv (1,000,001 rows) drawn after a cold start (ms, median of 8) | 798.5 | 808.5 |
+| App memory (PSS) after large-multiline.csv (KB, median of 8) | 26,062 | 26,171 |
+| Janky frames over 10 swipes, share of all frames (software GPU) | 55.91% | 55.42% |
+| Find next, no match, 100,001 rows (ms, median of 4) | 235.5 | 278 |
+| Find previous, no match, 100,001 rows (ms, median of 4) | 89 | 123.5 |
+| Sorting 1,000,001 rows by the first column (ms) | 743 | 700 |
+
+From CI run 49642001421. The APK grows by 31,228 bytes (14%): the interface
+text moved into string resources, the Chinese and Japanese text, and the
+separator and encoding code. A second attempt of the same run, on a slower
+emulator, put the rows drawn minus the empty app at 524 and 491 ms, and
+Find previous at 210 and 253 ms. Find searches with the same loop as in
+0.3.0 but measured slower in both attempts; the cause is not known yet.
+
+### Known gaps
+
+- A semicolon or pipe file shared with no name and no CSV type opens as text
+  lines.
+- Excel sheets compare whole cells; the desktop keeps 1 KiB of a cell for
+  its sort key. Serials 0 and 60 show as 1899-12-31 and 1900-03-01, so text
+  order puts them elsewhere than on the desktop.
+- Some status words and what TalkBack reads for a row are in English in
+  the Chinese and Japanese interface.
+- The fast scroller is not drawn in the theme's colours.
+- Hidden cells are still read with their row; they are only not drawn.
+- Find with no match measured slower than in 0.3.0 on the emulator (see
+  above), with no cause found yet.
+- Start time and jank were measured on an emulator without a GPU, not on a
+  phone.
+
+Still no permissions and no network.
+
 ## 0.3.0 - 2026-11-18
 
 LeanRows for Android 0.3.0 hides columns from the view, as desktop LeanRows
