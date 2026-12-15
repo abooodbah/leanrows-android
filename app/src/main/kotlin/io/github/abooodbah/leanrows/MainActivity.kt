@@ -626,11 +626,11 @@ class MainActivity : Activity() {
             else -> say(R.string.status_indexing, numbers.format(rows))
         }
         val workbook = document.workbook
-        parts += if (workbook != null) say(R.string.status_sheet, workbook.book.sheets[document.sheet].name) else when (table.format) {
-            Format.CSV -> say(R.string.format_csv)
-            Format.TSV -> say(R.string.format_tsv)
-            Format.JSONL -> say(R.string.format_jsonl)
-            Format.LOG -> say(R.string.format_text)
+        parts += if (workbook != null) say(R.string.status_sheet, workbook.book.sheets[document.sheet].name) else when (table.format.kind) {
+            Format.Kind.CSV -> say(R.string.format_csv)
+            Format.Kind.TSV -> say(R.string.format_tsv)
+            Format.Kind.JSONL -> say(R.string.format_jsonl)
+            Format.Kind.LOG -> say(R.string.format_text)
         }
         document.order?.let { parts += say(R.string.status_sorted_by, describe(document, it.request)) }
         when (val hidden = document.state.columns.hiddenCount) {
