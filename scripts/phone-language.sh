@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
 # Puts the running emulator in the language $1 (a tag such as ja-JP) and
-# waits until Android is up again. The emulator was started with
-# -change-locale, which sets the language on its first boot; when that did
-# not take, the language is set as root and Android restarts. Needs an AOSP
-# image, where adb root works.
+# waits until Android is up again: the language is set as root and Android
+# restarts. Needs an AOSP image, where adb root works. The emulator's own
+# -change-locale option left the API 34 image in en-US.
 #
 #   bash scripts/phone-language.sh ja-JP
 set -euo pipefail

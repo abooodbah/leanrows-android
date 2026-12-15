@@ -276,7 +276,7 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot -change-locale ${{ matrix.locale }}
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
           script: |
             bash scripts/phone-language.sh ${{ matrix.locale }}
             ./gradlew --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.phoneLanguage=${{ matrix.locale }} -Pandroid.testInstrumentationRunnerArguments.class=io.github.abooodbah.leanrows.LanguageTest#thePhoneIsInTheLanguageTheRunAskedFor,io.github.abooodbah.leanrows.LanguageTest#settingsFromBeforeTheLanguageChoiceFollowThePhone,io.github.abooodbah.leanrows.LanguageTest#thePhonesOwnLanguageFitsIn320Dp || { mkdir -p app/build/outputs/androidTest-results; adb logcat -d -v brief AndroidRuntime:E TestRunner:W LeanRows:D '*:S' | tail -n 150 > app/build/outputs/androidTest-results/logcat.txt; exit 1; }
