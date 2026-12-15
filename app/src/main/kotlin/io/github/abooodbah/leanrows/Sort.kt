@@ -486,7 +486,8 @@ internal object Entry {
  * Walks the file once, finds every record as [RecordScanner] does and the
  * sort field in it, as the desktop's Locator does, and hands each row's
  * entry to [emit] (the array is reused). Quotes are taken off a quoted
- * field and doubled quotes become one, as the desktop compares them.
+ * field and doubled quotes become one, as the desktop compares them. A byte
+ * order mark at byte 0 is not part of the first key, as in [RecordScanner].
  */
 internal class KeyReader(
     format: Format,
@@ -509,6 +510,9 @@ internal class KeyReader(
     private var keyEnd = -1L
     private var quoted = false
 
+    /** Bytes of a byte order mark matched at byte 0 so far, or -1 once that check is over. */
+    private var mark = 0
+
     private val text = ByteArray(Sorter.KEY_BYTES)
     private var textLength = 0L
     private val digits = ByteArray(Sorter.KEY_BYTES)
@@ -519,6 +523,23 @@ internal class KeyReader(
         var index = 0
         while (index < length) {
             val byte = chunk[index]
+            if (mark >= 0) {
+                if (byte == UTF8_BOM[mark]) {
+                    mark++
+                    offset++
+                    index++
+                    if (mark == UTF8_BOM.size) {
+                        mark = -1
+                        recordStart = offset
+                        fieldStart = offset
+                    }
+                    continue
+                }
+                // Part of a mark is data, the start of the first field.
+                val matched = mark
+                mark = -1
+                for (at in 0 until matched) data(UTF8_BOM[at])
+            }
             if (pendingCrEnd >= 0) {
                 val end = pendingCrEnd
                 pendingCrEnd = -1
@@ -543,46 +564,51 @@ internal class KeyReader(
                 endRecord(end)
                 continue
             }
-            if (delimiter == null) {
-                key(byte)
-            } else {
-                when (state) {
-                    State.FIELD_START -> when (byte) {
-                        Format.QUOTE -> {
-                            state = State.QUOTED
-                            if (column == target) quoted = true
-                        }
-                        delimiter -> endField()
-                        else -> {
-                            state = State.UNQUOTED
-                            key(byte)
-                        }
+            data(byte)
+            offset++
+            index++
+        }
+    }
+
+    /** One byte that is not a line break outside quotes. */
+    private fun data(byte: Byte) {
+        if (delimiter == null) {
+            key(byte)
+        } else {
+            when (state) {
+                State.FIELD_START -> when (byte) {
+                    Format.QUOTE -> {
+                        state = State.QUOTED
+                        if (column == target) quoted = true
                     }
-                    State.UNQUOTED -> if (byte == delimiter) {
-                        endField()
-                        state = State.FIELD_START
-                    } else {
+                    delimiter -> endField()
+                    else -> {
+                        state = State.UNQUOTED
                         key(byte)
                     }
-                    State.QUOTED -> if (byte == Format.QUOTE) state = State.QUOTE_CLOSED else key(byte)
-                    State.QUOTE_CLOSED -> when (byte) {
-                        Format.QUOTE -> {
-                            state = State.QUOTED
-                            key(byte)
-                        }
-                        delimiter -> {
-                            endField()
-                            state = State.FIELD_START
-                        }
-                        else -> {
-                            state = State.UNQUOTED
-                            key(byte)
-                        }
+                }
+                State.UNQUOTED -> if (byte == delimiter) {
+                    endField()
+                    state = State.FIELD_START
+                } else {
+                    key(byte)
+                }
+                State.QUOTED -> if (byte == Format.QUOTE) state = State.QUOTE_CLOSED else key(byte)
+                State.QUOTE_CLOSED -> when (byte) {
+                    Format.QUOTE -> {
+                        state = State.QUOTED
+                        key(byte)
+                    }
+                    delimiter -> {
+                        endField()
+                        state = State.FIELD_START
+                    }
+                    else -> {
+                        state = State.UNQUOTED
+                        key(byte)
                     }
                 }
             }
-            offset++
-            index++
         }
     }
 
