@@ -104,6 +104,22 @@ median() {
   awk '{ v[NR] = $1 } END { if (NR % 2) print v[(NR + 1) / 2]; else print int((v[NR / 2] + v[NR / 2 + 1]) / 2) }' <<<"$values"
 }
 
+# "median (lowest to highest)" of the numbers on stdin, or NA.
+spread() {
+  local values
+  values=$(grep -E '^[0-9]+(\.[0-9]+)?$' | sort -g || true)
+  if [ -z "$values" ]; then echo NA; return; fi
+  awk 'function show(x, text) {
+      if (x == int(x)) return sprintf("%d", x)
+      text = sprintf("%.2f", x); sub(/0$/, "", text); return text
+    }
+    { v[NR] = $1 }
+    END {
+      m = NR % 2 ? v[(NR + 1) / 2] : (v[NR / 2] + v[NR / 2 + 1]) / 2
+      printf "%s (%s to %s)\n", show(m), show(v[1]), show(v[NR])
+    }' <<<"$values"
+}
+
 minus() {
   if [[ "$1" =~ ^[0-9]+$ && "$2" =~ ^[0-9]+$ ]]; then echo $(($1 - $2)); else echo NA; fi
 }
@@ -251,6 +267,15 @@ indexed_ms() {
   echo NA
 }
 
+# Microseconds the app took to choose a text file's format, separator and
+# encoding, from its log line, or NA. Builds before separator detection have
+# no such line.
+format_us() {
+  local line
+  line=$(adb logcat -d -s LeanRows:I | grep -o "format [A-Z]* with .* in [0-9]* us" | head -n 1 || true)
+  if [ -n "$line" ]; then awk '{ print $(NF - 1) }' <<<"$line"; else echo NA; fi
+}
+
 sheet_ms() {
   local limit=$1 line
   for _ in $(seq 1 $((limit * 10))); do
@@ -281,56 +306,76 @@ for label in "${LABELS[@]}"; do
   log "$label small file: app ${SMALL_APP[$label]:-NA} KB, renderer ${SMALL_RENDERER[$label]} KB in $(renderer_count) renderer process(es)"
 done
 
+# The large CSV files: the one with line breaks inside quoted fields, the one
+# with the most rows and the one with the most bytes (64 MiB in one record).
 # The fixture provider writes generated files into its cache the first time.
-open_document "$LARGE" "$LARGE_TYPE" >/dev/null
+OPEN_FILES=("$LARGE" file/sort/shuffled-1000000.csv file/generated/giant-record.csv)
+OPEN_NAMES=("$LARGE_NAME" "shuffled-1000000.csv (1,000,001 rows)" "giant-record.csv (64 MiB in one record)")
+for file in "${OPEN_FILES[@]}"; do
+  open_document "$file" "$LARGE_TYPE" >/dev/null
+  fully_drawn 300 >/dev/null
+done
 sleep 20
 
-declare -A APP_PSS=() RENDERER_PSS=() TOTAL_PSS=() LARGE_DRAWN=() INDEXED=() JANK=() FRAMES=() P90=() SCROLL_ALLOCS=()
-for label in "${LABELS[@]}"; do
-  install "$label"
-  for run in 1 2 3; do
-    open_document "$LARGE" "$LARGE_TYPE" >/dev/null
-    drawn=$(fully_drawn 90)
-    indexed=NA
-    if [ "$MEASURE_INDEXING" = yes ]; then indexed=$(indexed_ms 60); fi
-    sleep 5
-    app=$(pss_of "$PKG")
-    renderer=0
-    if [ "$WEBVIEW" = yes ]; then renderer=$(renderer_pss); fi
-    total=$(plus "${app:-NA}" "$renderer")
-    log "$label large run $run: drawn $drawn ms, indexed $indexed ms, app ${app:-NA} KB, renderer $renderer KB in $(renderer_count) process(es), total $total KB"
-    LARGE_DRAWN[$label]+="$drawn"$'\n'
-    INDEXED[$label]+="$indexed"$'\n'
-    APP_PSS[$label]+="${app:-NA}"$'\n'
-    RENDERER_PSS[$label]+="$renderer"$'\n'
-    TOTAL_PSS[$label]+="$total"$'\n'
-  done
+# Each round installs every build in turn, so drift in the emulator affects
+# both alike, and opens each large file once after a cold start: time until
+# the rows are drawn, indexing time and memory. After the first file, ten
+# swipes through it, as a reader would, measured with dumpsys gfxinfo.
+LARGE_ROUNDS=${LARGE_ROUNDS:-7}
+declare -A APP_PSS=() RENDERER_PSS=() TOTAL_PSS=() LARGE_DRAWN=() INDEXED=() FORMAT_US=() JANK=() JANK_SHARE=() FRAMES=() P90=() SCROLL_ALLOCS=() SCROLLED=()
+for round in $(seq 1 "$LARGE_ROUNDS"); do
+  for label in "${LABELS[@]}"; do
+    install "$label"
+    open_document "$SMALL" "$SMALL_TYPE" >/dev/null # Warm-up after install.
+    fully_drawn 10 >/dev/null
+    for index in "${!OPEN_FILES[@]}"; do
+      open_document "${OPEN_FILES[$index]}" "$LARGE_TYPE" >/dev/null
+      drawn=$(fully_drawn 90)
+      indexed=NA
+      if [ "$MEASURE_INDEXING" = yes ]; then indexed=$(indexed_ms 60); fi
+      format=$(format_us)
+      sleep 5
+      app=$(pss_of "$PKG")
+      renderer=0
+      if [ "$WEBVIEW" = yes ]; then renderer=$(renderer_pss); fi
+      total=$(plus "${app:-NA}" "$renderer")
+      log "round $round $label ${OPEN_FILES[$index]##*/}: drawn $drawn ms, format chosen in $format us, indexed $indexed ms, app ${app:-NA} KB, renderer $renderer KB in $(renderer_count) process(es), total $total KB"
+      LARGE_DRAWN["$label|$index"]+="$drawn"$'\n'
+      INDEXED["$label|$index"]+="$indexed"$'\n'
+      FORMAT_US["$label|$index"]+="$format"$'\n'
+      APP_PSS["$label|$index"]+="${app:-NA}"$'\n'
+      RENDERER_PSS["$label|$index"]+="$renderer"$'\n'
+      TOTAL_PSS["$label|$index"]+="$total"$'\n'
+      [ "$index" = 0 ] || continue
 
-  # Scrolling: ten swipes through the large file, as a reader would. adb input
-  # goes to the window with focus. When the emulator's launcher has kept focus
-  # in front of the app, the swipes would miss it, so nothing is reported.
-  focus=$(adb shell dumpsys window | tr -d '\r' | grep -m 1 'mCurrentFocus=' || true)
-  if ! grep -q "$PKG" <<<"$focus"; then
-    log "$label scrolling not measured, another window has focus: $focus"
-    FRAMES[$label]="not measured"
-    JANK[$label]="not measured (app not in front)"
-    P90[$label]=NA
-    continue
-  fi
-  before=$(allocations)
-  adb shell dumpsys gfxinfo "$PKG" reset >/dev/null
-  for _ in $(seq 1 10); do
-    adb shell input swipe 540 1800 540 600 250
-    sleep 0.5
+      # adb input goes to the window with focus. When the emulator's launcher
+      # has kept focus in front of the app, the swipes would miss it, so
+      # nothing is counted for this round.
+      focus=$(adb shell dumpsys window | tr -d '\r' | grep -m 1 'mCurrentFocus=' || true)
+      if ! grep -q "$PKG" <<<"$focus"; then
+        log "round $round $label scrolling not measured, another window has focus: $focus"
+        continue
+      fi
+      before=$(allocations)
+      adb shell dumpsys gfxinfo "$PKG" reset >/dev/null
+      for _ in $(seq 1 10); do
+        adb shell input swipe 540 1800 540 600 250
+        sleep 0.5
+      done
+      gfx=$(adb shell dumpsys gfxinfo "$PKG" | tr -d '\r')
+      after=$(allocations)
+      frames=$(sed -n 's/^Total frames rendered: *//p' <<<"$gfx" | head -n 1)
+      jank=$(sed -n 's/^Janky frames: *//p' <<<"$gfx" | head -n 1)
+      p90=$(sed -n 's/^90th percentile: *//p' <<<"$gfx" | head -n 1)
+      SCROLLED[$label]=$((${SCROLLED[$label]:-0} + 1))
+      FRAMES[$label]+="${frames:-NA}"$'\n'
+      JANK[$label]+="$(awk '{ print $1 }' <<<"${jank:-NA}")"$'\n'
+      JANK_SHARE[$label]+="$(sed -n 's/.*(\([0-9.]*\)%).*/\1/p' <<<"${jank:-}")"$'\n'
+      P90[$label]+="${p90%ms}"$'\n'
+      SCROLL_ALLOCS[$label]+="$(minus "$after" "$before")"$'\n'
+      log "round $round $label scrolling: frames ${frames:-NA}, janky ${jank:-NA}, p90 ${p90:-NA}, $before objects allocated before the swipes, $after after"
+    done
   done
-  gfx=$(adb shell dumpsys gfxinfo "$PKG" | tr -d '\r')
-  after=$(allocations)
-  SCROLL_ALLOCS[$label]=$(minus "$after" "$before")
-  log "$label scrolling: $before objects allocated before the swipes, $after after"
-  FRAMES[$label]=$(sed -n 's/^Total frames rendered: *//p' <<<"$gfx" | head -n 1)
-  JANK[$label]=$(sed -n 's/^Janky frames: *//p' <<<"$gfx" | head -n 1)
-  P90[$label]=$(sed -n 's/^90th percentile: *//p' <<<"$gfx" | head -n 1)
-  log "$label scrolling: frames ${FRAMES[$label]:-NA}, janky ${JANK[$label]:-NA}, p90 ${P90[$label]:-NA}"
 done
 
 # Find, a system theme switch and a rotation with the large file open. Each
@@ -538,29 +583,19 @@ row() {
 {
   printf '| Measure |'; for label in "${LABELS[@]}"; do printf ' %s |' "$label"; done; printf '\n'
   printf '| --- |'; for _ in "${LABELS[@]}"; do printf ' ---: |'; done; printf '\n'
-  sizes=(); first=(); first_net=(); drawn=(); drawn_net=(); large=(); indexed=(); app=(); renderer=(); total=(); frames=(); jank=(); p90=()
+  sizes=(); first=(); first_net=(); drawn=(); drawn_net=()
   for label in "${LABELS[@]}"; do
     sizes+=("$(stat -c %s "${APKS[$label]}")")
     f=$(median <<<"${FIRST_FRAME[$label]}")
     d=$(median <<<"${DRAWN[$label]}")
-    first+=("$f"); first_net+=("$(minus "$f" "$EMPTY_FIRST")")
-    drawn+=("$d"); drawn_net+=("$(minus "$d" "$EMPTY_FIRST")")
-    large+=("$(median <<<"${LARGE_DRAWN[$label]}")")
-    indexed+=("$(median <<<"${INDEXED[$label]}")")
-    app+=("$(median <<<"${APP_PSS[$label]}")")
-    renderer+=("$(median <<<"${RENDERER_PSS[$label]}")")
-    total+=("$(median <<<"${TOTAL_PSS[$label]}")")
-    frames+=("${FRAMES[$label]:-NA}")
-    jank+=("${JANK[$label]:-NA}")
-    p90+=("${P90[$label]:-NA}")
+    first+=("$(spread <<<"${FIRST_FRAME[$label]}")"); first_net+=("$(minus "$f" "$EMPTY_FIRST")")
+    drawn+=("$(spread <<<"${DRAWN[$label]}")"); drawn_net+=("$(minus "$d" "$EMPTY_FIRST")")
   done
   row "Release APK, all ABIs (bytes)" "${sizes[@]}"
-  row "Cold start to first frame, $SMALL_NAME (ms, median of $STARTS)" "${first[@]}"
-  row "**First frame minus the empty app** (ms)" "${first_net[@]}"
-  row "Cold start to $DRAWN_WHAT drawn, $SMALL_NAME (ms, median of $STARTS)" "${drawn[@]}"
-  row "**Drawn minus the empty app's first frame** (ms)" "${drawn_net[@]}"
-  row "$LARGE_NAME drawn after a cold start (ms, median of 3)" "${large[@]}"
-  if [ "$MEASURE_INDEXING" = yes ]; then row "Indexing all rows of $LARGE_NAME (ms, median of 3)" "${indexed[@]}"; fi
+  row "Cold start to first frame, $SMALL_NAME (ms, median and range of $STARTS)" "${first[@]}"
+  row "**First frame minus the empty app** (ms, medians)" "${first_net[@]}"
+  row "Cold start to $DRAWN_WHAT drawn, $SMALL_NAME (ms, median and range of $STARTS)" "${drawn[@]}"
+  row "**Drawn minus the empty app's first frame** (ms, medians)" "${drawn_net[@]}"
   small_app=(); small_renderer=(); small_total=()
   for label in "${LABELS[@]}"; do
     small_app+=("${SMALL_APP[$label]:-NA}")
@@ -572,17 +607,45 @@ row() {
   else
     row "App process PSS after $SMALL_NAME (KB)" "${small_app[@]}"
   fi
-  row "App process PSS after $LARGE_NAME (KB, median of 3)" "${app[@]}"
-  if [ "$WEBVIEW" = yes ]; then
-    row "WebView renderer PSS after $LARGE_NAME (KB, median of 3)" "${renderer[@]}"
-    row "**Total PSS, app and renderer** (KB, median of 3)" "${total[@]}"
-  fi
-  row "Frames over 10 swipes (software GPU, not a budget check)" "${frames[@]}"
-  row "Janky frames over 10 swipes (software GPU, not a budget check)" "${jank[@]}"
-  row "90th percentile frame time (software GPU, not a budget check)" "${p90[@]}"
-  allocs=(); find_next=(); find_previous=(); theme_ms=(); theme_rows=(); rotate_frames=(); rotate_jank=(); rotate_rows=(); rotate_pss=()
+  for index in "${!OPEN_FILES[@]}"; do
+    name=${OPEN_NAMES[$index]}
+    large=(); indexed=(); format=(); app=(); renderer=(); total=()
+    for label in "${LABELS[@]}"; do
+      large+=("$(spread <<<"${LARGE_DRAWN[$label|$index]:-}")")
+      indexed+=("$(spread <<<"${INDEXED[$label|$index]:-}")")
+      format+=("$(spread <<<"${FORMAT_US[$label|$index]:-}")")
+      app+=("$(spread <<<"${APP_PSS[$label|$index]:-}")")
+      renderer+=("$(spread <<<"${RENDERER_PSS[$label|$index]:-}")")
+      total+=("$(spread <<<"${TOTAL_PSS[$label|$index]:-}")")
+    done
+    row "$name drawn after a cold start (ms, median and range of $LARGE_ROUNDS)" "${large[@]}"
+    if [ "$MEASURE_INDEXING" = yes ]; then
+      row "Choosing the format of $name, separator detection included (us, median and range of $LARGE_ROUNDS)" "${format[@]}"
+      row "Indexing all rows of $name (ms, median and range of $LARGE_ROUNDS)" "${indexed[@]}"
+    fi
+    row "App process PSS after $name (KB, median and range of $LARGE_ROUNDS)" "${app[@]}"
+    if [ "$WEBVIEW" = yes ]; then
+      row "WebView renderer PSS after $name (KB, median and range of $LARGE_ROUNDS)" "${renderer[@]}"
+      row "**Total PSS, app and renderer**, $name (KB, median and range of $LARGE_ROUNDS)" "${total[@]}"
+    fi
+  done
+  scrolled=(); frames=(); jank=(); jank_share=(); p90=(); allocs=()
   for label in "${LABELS[@]}"; do
-    allocs+=("${SCROLL_ALLOCS[$label]:-NA}")
+    scrolled+=("${SCROLLED[$label]:-0}")
+    frames+=("$(spread <<<"${FRAMES[$label]:-}")")
+    jank+=("$(spread <<<"${JANK[$label]:-}")")
+    jank_share+=("$(spread <<<"${JANK_SHARE[$label]:-}")")
+    p90+=("$(spread <<<"${P90[$label]:-}")")
+    allocs+=("$(spread <<<"${SCROLL_ALLOCS[$label]:-}")")
+  done
+  row "Rounds in which the 10 swipes through $LARGE_NAME reached the app" "${scrolled[@]}"
+  row "Frames over 10 swipes (median and range; software GPU, not a budget check)" "${frames[@]}"
+  row "Janky frames over 10 swipes (median and range; software GPU, not a budget check)" "${jank[@]}"
+  row "Janky frames, share of all frames (%, median and range)" "${jank_share[@]}"
+  row "90th percentile frame time over 10 swipes (ms, median and range; software GPU)" "${p90[@]}"
+  row "Objects allocated over the 10 swipes (ART count, median and range)" "${allocs[@]}"
+  find_next=(); find_previous=(); theme_ms=(); theme_rows=(); rotate_frames=(); rotate_jank=(); rotate_rows=(); rotate_pss=()
+  for label in "${LABELS[@]}"; do
     find_next+=("${FIND_NEXT[$label]:-NA}")
     find_previous+=("${FIND_PREVIOUS[$label]:-NA}")
     theme_ms+=("${THEME_MS[$label]:-NA}")
@@ -592,7 +655,6 @@ row() {
     rotate_rows+=("${ROTATE_ROWS[$label]:-NA}")
     rotate_pss+=("${ROTATE_PSS[$label]:-NA}")
   done
-  row "Objects allocated over the 10 swipes (ART count)" "${allocs[@]}"
   row "Find next, no match, $LARGE_NAME (ms)" "${find_next[@]}"
   row "Find previous, no match, $LARGE_NAME (ms)" "${find_previous[@]}"
   row "System switch to dark until rows are drawn again (ms)" "${theme_ms[@]}"

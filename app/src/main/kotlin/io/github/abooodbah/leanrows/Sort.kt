@@ -121,7 +121,9 @@ class Sorter(
         val runs = ArrayList<Run>()
         var file: Scratch? = null
         var total = 0L
-        val reader = KeyReader(format, request) { entry, length ->
+        // A byte order mark at byte 0 is not part of the first key, as in RecordScanner.
+        val start = if (startsWithMark()) UTF8_BOM.size.toLong() else 0L
+        val reader = KeyReader(format, request, start) { entry, length ->
             if (!buffer.add(entry, length)) {
                 val out = file ?: scratch("runs").also { file = it }
                 runs += buffer.writeTo(out, compare)
@@ -131,7 +133,7 @@ class Sorter(
             if (total > Int.MAX_VALUE) throw SortException("This file has too many rows to sort.")
         }
         val chunk = ByteArray(Table.CHUNK)
-        var position = 0L
+        var position = start
         while (true) {
             if (cancelled()) throw SortCancelled()
             val read = source.read(position, chunk, 0, chunk.size)
@@ -148,6 +150,18 @@ class Sorter(
         }
         runs += buffer.writeTo(out, compare)
         return Read(total, null, out, runs)
+    }
+
+    /** Whether the file's first bytes are a whole UTF-8 byte order mark. Part of one is data. */
+    private fun startsWithMark(): Boolean {
+        val first = ByteArray(UTF8_BOM.size)
+        var filled = 0
+        while (filled < first.size) {
+            val read = source.read(filled.toLong(), first, filled, first.size - filled)
+            if (read <= 0) return false
+            filled += read
+        }
+        return first.contentEquals(UTF8_BOM)
     }
 
     /** Writes the rank files from [entries] in sorted order, then the reverse map. */
@@ -486,12 +500,14 @@ internal object Entry {
  * Walks the file once, finds every record as [RecordScanner] does and the
  * sort field in it, as the desktop's Locator does, and hands each row's
  * entry to [emit] (the array is reused). Quotes are taken off a quoted
- * field and doubled quotes become one, as the desktop compares them. A byte
- * order mark at byte 0 is not part of the first key, as in [RecordScanner].
+ * field and doubled quotes become one, as the desktop compares them. The
+ * walk starts at [start]: after a byte order mark at byte 0, which is not
+ * part of the first key, as in [RecordScanner].
  */
 internal class KeyReader(
     format: Format,
     request: SortRequest,
+    start: Long,
     private val emit: (ByteArray, Int) -> Unit,
 ) {
     private enum class State { FIELD_START, UNQUOTED, QUOTED, QUOTE_CLOSED }
@@ -501,17 +517,14 @@ internal class KeyReader(
     private val numeric = request.mode == SortMode.NUMERIC
 
     private var state = State.FIELD_START
-    private var offset = 0L
+    private var offset = start
     private var pendingCrEnd = -1L
-    private var recordStart = 0L
+    private var recordStart = start
     private var row = 0
     private var column = 0
-    private var fieldStart = 0L
+    private var fieldStart = start
     private var keyEnd = -1L
     private var quoted = false
-
-    /** Bytes of a byte order mark matched at byte 0 so far, or -1 once that check is over. */
-    private var mark = 0
 
     private val text = ByteArray(Sorter.KEY_BYTES)
     private var textLength = 0L
@@ -523,23 +536,6 @@ internal class KeyReader(
         var index = 0
         while (index < length) {
             val byte = chunk[index]
-            if (mark >= 0) {
-                if (byte == UTF8_BOM[mark]) {
-                    mark++
-                    offset++
-                    index++
-                    if (mark == UTF8_BOM.size) {
-                        mark = -1
-                        recordStart = offset
-                        fieldStart = offset
-                    }
-                    continue
-                }
-                // Part of a mark is data, the start of the first field.
-                val matched = mark
-                mark = -1
-                for (at in 0 until matched) data(UTF8_BOM[at])
-            }
             if (pendingCrEnd >= 0) {
                 val end = pendingCrEnd
                 pendingCrEnd = -1
@@ -564,51 +560,46 @@ internal class KeyReader(
                 endRecord(end)
                 continue
             }
-            data(byte)
-            offset++
-            index++
-        }
-    }
-
-    /** One byte that is not a line break outside quotes. */
-    private fun data(byte: Byte) {
-        if (delimiter == null) {
-            key(byte)
-        } else {
-            when (state) {
-                State.FIELD_START -> when (byte) {
-                    Format.QUOTE -> {
-                        state = State.QUOTED
-                        if (column == target) quoted = true
+            if (delimiter == null) {
+                key(byte)
+            } else {
+                when (state) {
+                    State.FIELD_START -> when (byte) {
+                        Format.QUOTE -> {
+                            state = State.QUOTED
+                            if (column == target) quoted = true
+                        }
+                        delimiter -> endField()
+                        else -> {
+                            state = State.UNQUOTED
+                            key(byte)
+                        }
                     }
-                    delimiter -> endField()
-                    else -> {
-                        state = State.UNQUOTED
-                        key(byte)
-                    }
-                }
-                State.UNQUOTED -> if (byte == delimiter) {
-                    endField()
-                    state = State.FIELD_START
-                } else {
-                    key(byte)
-                }
-                State.QUOTED -> if (byte == Format.QUOTE) state = State.QUOTE_CLOSED else key(byte)
-                State.QUOTE_CLOSED -> when (byte) {
-                    Format.QUOTE -> {
-                        state = State.QUOTED
-                        key(byte)
-                    }
-                    delimiter -> {
+                    State.UNQUOTED -> if (byte == delimiter) {
                         endField()
                         state = State.FIELD_START
-                    }
-                    else -> {
-                        state = State.UNQUOTED
+                    } else {
                         key(byte)
+                    }
+                    State.QUOTED -> if (byte == Format.QUOTE) state = State.QUOTE_CLOSED else key(byte)
+                    State.QUOTE_CLOSED -> when (byte) {
+                        Format.QUOTE -> {
+                            state = State.QUOTED
+                            key(byte)
+                        }
+                        delimiter -> {
+                            endField()
+                            state = State.FIELD_START
+                        }
+                        else -> {
+                            state = State.UNQUOTED
+                            key(byte)
+                        }
                     }
                 }
             }
+            offset++
+            index++
         }
     }
 
