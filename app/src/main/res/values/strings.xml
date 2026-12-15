@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">LeanRows</string>
+    <string name="app_name" translatable="false">LeanRows</string>
     <string name="find">Find</string>
     <string name="find_hint">Find in file</string>
     <string name="find_previous">Find previous</string>
     <string name="find_next">Find next</string>
-    <string name="previous_symbol">&lt;</string>
-    <string name="next_symbol">&gt;</string>
+    <string name="previous_symbol" translatable="false">&lt;</string>
+    <string name="next_symbol" translatable="false">&gt;</string>
     <string name="match_case">Match case</string>
     <string name="close">Close</string>
     <string name="go_to_row">Go to row</string>
@@ -23,7 +23,7 @@
     <string name="zoom_out">Zoom out</string>
     <string name="zoom_reset">Reset</string>
     <string name="close_settings">Close settings</string>
-    <string name="more_symbol">⋮</string>
+    <string name="more_symbol" translatable="false">⋮</string>
     <string name="cancel">Cancel</string>
     <string name="sort_by">Sort by column…</string>
     <string name="sort_text_ascending">Sort text ascending</string>
@@ -154,8 +154,19 @@
     <string name="theme_system_resolved">System (%1$s)</string>
     <string name="theme_accessible">Theme: %1$s. Activate to change theme.</string>
     <string name="theme_tooltip">Theme: %1$s</string>
-    <string name="zoom_percent">%1$s%%</string>
+    <string name="zoom_percent" translatable="false">%1$s%%</string>
     <string name="settings_version">LeanRows %1$s</string>
+
+    <!-- Language: System follows the phone, as the desktop follows Windows.
+         The other choices are named in their own language. -->
+    <string name="language">Language</string>
+    <string name="language_system">System</string>
+    <string name="language_english" translatable="false">English</string>
+    <string name="language_chinese" translatable="false">简体中文</string>
+    <string name="language_japanese" translatable="false">日本語</string>
+    <!-- Which table the app reads; not shown. -->
+    <string name="language_tag">en</string>
+
     <string name="zoom_out_symbol" translatable="false">−</string>
     <string name="zoom_in_symbol" translatable="false">+</string>
 </resources>

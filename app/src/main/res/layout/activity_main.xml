@@ -7,7 +7,8 @@
     android:background="@color/surface"
     android:orientation="vertical">
 
-    <LinearLayout
+    <!-- On a narrow screen buttons give way to the title; see ToolbarLayout. -->
+    <io.github.abooodbah.leanrows.ToolbarLayout
         android:id="@+id/toolbar"
         android:layout_width="match_parent"
         android:layout_height="56dp"
@@ -61,15 +62,15 @@
             android:minWidth="48dp"
             android:text="@string/more_symbol"
             android:textSize="20sp" />
-    </LinearLayout>
+    </io.github.abooodbah.leanrows.ToolbarLayout>
 
-    <LinearLayout
+    <!-- One row, or Match case on a second row when the query would have
+         less room than its hint; see FindBarLayout. -->
+    <io.github.abooodbah.leanrows.FindBarLayout
         android:id="@+id/find_bar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:background="@color/surface"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
         android:paddingStart="12dp"
         android:paddingEnd="4dp"
         android:visibility="gone">
@@ -78,7 +79,6 @@
             android:id="@+id/find_text"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
             android:hint="@string/find_hint"
             android:imeOptions="actionSearch"
             android:importantForAutofill="no"
@@ -114,7 +114,7 @@
             android:id="@+id/find_close"
             style="@style/ToolbarButton"
             android:text="@string/close" />
-    </LinearLayout>
+    </io.github.abooodbah.leanrows.FindBarLayout>
 
     <LinearLayout
         android:id="@+id/status_bar"

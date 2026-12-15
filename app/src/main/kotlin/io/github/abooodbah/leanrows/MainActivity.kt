@@ -16,9 +16,13 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
+import android.os.LocaleList
 import android.os.Looper
 import android.os.SystemClock
 import android.text.InputType
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.LocaleSpan
 import android.util.Log
 import android.view.Choreographer
 import android.view.ContextThemeWrapper
@@ -47,6 +51,7 @@ import java.io.FileOutputStream
 import java.io.FilterOutputStream
 import java.io.IOException
 import java.text.NumberFormat
+import java.util.Locale
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
@@ -69,6 +74,8 @@ class MainActivity : Activity() {
     private lateinit var matchCase: CheckBox
     private lateinit var sortCancel: Button
     private lateinit var themeButton: ImageButton
+    private lateinit var toolbar: ToolbarLayout
+    private lateinit var sheetButton: Button
     private lateinit var saved: SavedSettings
     private var chosenTheme = Theme.SYSTEM
     private var zoom = Zoom.DEFAULT
@@ -77,6 +84,10 @@ class MainActivity : Activity() {
 
     /** The interface text, in the language the app shows. */
     private lateinit var words: Resources
+    private var chosenLanguage = LanguageChoice.SYSTEM
+
+    /** The message in the middle of the screen, said again when the language changes. */
+    private var messageWords: (() -> String)? = null
 
     /**
      * The colours the window and the system bars have now. At start they are
@@ -139,10 +150,11 @@ class MainActivity : Activity() {
         var sorting: SortRequest? = null
         val sortGeneration = AtomicInteger()
         var sortProgress = ""
-        var sortNote: String? = null
+        /** What the last sort said, said again in the current language each time. */
+        var sortNote: (() -> String)? = null
 
         /** What the last Hide column or Show all columns did, under the status line. */
-        var columnNote: String? = null
+        var columnNote: (() -> String)? = null
 
         /** The row (in the file, from 0) of the last Find match. */
         var lastHitRow = -1L
@@ -210,7 +222,6 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         created = SystemClock.uptimeMillis()
-        words = resources
         setContentView(R.layout.activity_main)
         val inflated = SystemClock.uptimeMillis()
         root = findViewById(R.id.root)
@@ -226,9 +237,18 @@ class MainActivity : Activity() {
         matchCase = findViewById(R.id.match_case)
         sortCancel = findViewById(R.id.sort_cancel)
         themeButton = findViewById(R.id.theme)
+        toolbar = findViewById(R.id.toolbar)
+        sheetButton = findViewById(R.id.sheet)
+        // On a narrow screen these give way first; the More menu offers them.
+        toolbar.giveWay = listOf(R.id.theme, R.id.settings, R.id.sheet, R.id.open, R.id.find).map { findViewById<View>(it) }
         saved = SavedSettings(this)
         chosenTheme = saved.theme
         zoom = saved.zoom
+        chosenLanguage = saved.language
+        words = wordsIn(chosenLanguage.resolve(systemLanguageTag()))
+        // The layout was inflated in the table Android picked; relabel it
+        // only when the chosen language is another one.
+        if (words !== resources) label()
         palette = Palette.of(chosenTheme, systemDark())
         style = TableStyle(this, palette, zoom, columnNames())
         val settingsRead = SystemClock.uptimeMillis()
@@ -276,7 +296,7 @@ class MainActivity : Activity() {
         }
 
         Sources.clean(cacheDir)
-        if (!openFrom(intent)) showMessage(say(R.string.empty), showOpen = true)
+        if (!openFrom(intent)) showMessage({ say(R.string.empty) }, showOpen = true)
         // scripts/measure.sh prints this line: where the start spends its time.
         val steps = "process start to create ${created - android.os.Process.getStartUptimeMillis()} ms, layout ${inflated - created} ms, " +
             "settings ${settingsRead - inflated} ms, theme ${themed - settingsRead} ms, rest ${SystemClock.uptimeMillis() - themed} ms"
@@ -349,7 +369,7 @@ class MainActivity : Activity() {
     private fun open(uri: Uri, type: String?) {
         // A file:// URI would be read with this app's own access, not a grant.
         if (uri.scheme != "content") {
-            showMessage(say(R.string.open_not_shared), showOpen = true)
+            showMessage({ say(R.string.open_not_shared) }, showOpen = true)
             return
         }
         val opening = begin()
@@ -519,7 +539,7 @@ class MainActivity : Activity() {
         list.adapter = null
         // The start screen's text is not the answer for this file.
         message.visibility = View.GONE
-        findViewById<View>(R.id.sheet).visibility = View.GONE
+        toolbar.want(sheetButton, false)
         sortCancel.visibility = View.GONE
         hideFindBar()
         return opening
@@ -538,8 +558,7 @@ class MainActivity : Activity() {
         val state = TableState(style, style.columns(table.format.delimiter == null, lettered = workbook != null))
         state.viewportWidth = list.width
         val document = Document(name, table, closeable, state, opening, workbook, sheet, separatorOrigin, encodingChosen)
-        findViewById<View>(R.id.sheet).visibility =
-            if (workbook != null && workbook.book.sheets.size > 1) View.VISIBLE else View.GONE
+        toolbar.want(sheetButton, workbook != null && workbook.book.sheets.size > 1)
         this.document = document
         title.text = name
         header.state = state
@@ -624,20 +643,21 @@ class MainActivity : Activity() {
     private fun openFailed(error: Exception) {
         Log.w(TAG, "open failed", error)
         val text = when (error) {
-            is NotEnoughSpace -> say(R.string.open_no_space)
-            is FileNotFoundException, is SecurityException -> say(R.string.open_not_allowed)
-            is XlsxException -> error.message.orEmpty()
-            else -> say(R.string.open_failed, error.message.orEmpty())
+            is NotEnoughSpace -> { -> say(R.string.open_no_space) }
+            is FileNotFoundException, is SecurityException -> { -> say(R.string.open_not_allowed) }
+            is XlsxException -> { -> error.message.orEmpty() }
+            else -> { -> say(R.string.open_failed, error.message.orEmpty()) }
         }
         title.text = say(R.string.app_name)
         status.text = ""
         showMessage(text, showOpen = true)
     }
 
-    private fun showMessage(text: String, showOpen: Boolean) {
+    private fun showMessage(text: () -> String, showOpen: Boolean) {
         tableView.visibility = View.GONE
         message.visibility = View.VISIBLE
-        messageText.text = text
+        messageWords = text
+        messageText.text = text()
         findViewById<View>(R.id.message_open).visibility = if (showOpen) View.VISIBLE else View.GONE
         if (!drawnReported) {
             drawnReported = true
@@ -675,8 +695,8 @@ class MainActivity : Activity() {
         var text = parts.joinToString(" · ")
         if (table.scanned && rows == 0L) text = say(R.string.status_empty_file) + " · " + kind
         if (document.sorting != null) text = document.sortProgress
-        document.sortNote?.let { text += "\n" + it }
-        document.columnNote?.let { text += "\n" + it }
+        document.sortNote?.let { text += "\n" + it() }
+        document.columnNote?.let { text += "\n" + it() }
         if (table.unterminatedQuote) text += "\n" + say(R.string.status_unterminated_quote)
         document.scanError?.let { text += "\n" + say(R.string.status_reading_stopped, it.message.orEmpty()) }
         status.text = text
@@ -933,6 +953,18 @@ class MainActivity : Activity() {
     private fun showMore(anchor: View) {
         val document = document
         val popup = PopupMenu(menuContext(), anchor)
+        // Toolbar buttons that gave way on a narrow screen come first. The
+        // theme button needs no item: the settings sheet has the same choice.
+        for (button in toolbar.gaveWay) {
+            val label = when (button.id) {
+                R.id.sheet -> R.string.sheet
+                R.id.find -> R.string.find
+                R.id.open -> R.string.open
+                R.id.settings -> R.string.settings
+                else -> continue
+            }
+            popup.menu.add(0, button.id, 0, say(label))
+        }
         if (document != null) {
             popup.menu.add(0, R.id.go_to, 0, say(R.string.go_to_row))
             popup.menu.add(0, R.id.sort_by, 0, say(R.string.sort_by))
@@ -970,6 +1002,12 @@ class MainActivity : Activity() {
     private fun showPopup(popup: PopupMenu, document: Document?, column: Int) {
         popup.setOnMenuItemClickListener { item ->
             val target = if (column >= 0) column else (document?.sorting ?: document?.order?.request)?.column ?: 0
+            when (item.itemId) {
+                R.id.sheet -> askForSheet()
+                R.id.find -> showFindBar()
+                R.id.open -> pickFile()
+                R.id.settings -> showSettings()
+            }
             if (document != null) {
                 when (item.itemId) {
                     R.id.go_to -> askForRow()
@@ -1115,28 +1153,31 @@ class MainActivity : Activity() {
         if (this.document !== document) return
         val columns = document.state.columns
         if (!columns.hide(column)) {
-            document.columnNote = when {
-                column !in columns.titles.indices -> say(R.string.column_only_data)
-                columns.isHidden(column) -> say(R.string.column_already_hidden)
-                else -> say(R.string.column_last_shown)
+            val note = when {
+                column !in columns.titles.indices -> R.string.column_only_data
+                columns.isHidden(column) -> R.string.column_already_hidden
+                else -> R.string.column_last_shown
             }
+            document.columnNote = { say(note) }
             updateStatus(document)
             return
         }
         relayout(document)
         val sortedByIt = document.order?.request?.column == column
-        document.columnNote = say(R.string.column_hid, columns.titles[column]) + if (sortedByIt) say(R.string.column_hid_sorted) else ""
+        document.columnNote = { say(R.string.column_hid, columns.titles[column]) + if (sortedByIt) say(R.string.column_hid_sorted) else "" }
         updateStatus(document)
     }
 
     private fun showAllColumns(document: Document) {
         if (this.document !== document) return
         val columns = document.state.columns
-        document.columnNote = if (columns.showAll()) {
-            relayout(document)
-            say(R.string.column_showing_all, numbers.format(columns.titles.size))
+        val shown = columns.showAll()
+        if (shown) relayout(document)
+        val count = columns.titles.size
+        document.columnNote = if (shown) {
+            { say(R.string.column_showing_all, numbers.format(count)) }
         } else {
-            say(R.string.column_all_shown)
+            { say(R.string.column_all_shown) }
         }
         updateStatus(document)
     }
@@ -1147,8 +1188,9 @@ class MainActivity : Activity() {
         val table = document.table
         val folder = File(cacheDir, "sort").apply { mkdirs() }
         val rows = Sorter.expectedRows(maxOf(table.rowCount, document.shownRows), table.scanned, table.scannedBytes, table.source.size)
-        Sorter.checkSpace(rows, table.source.size, freeSpaceForTest ?: folder.usableSpace)?.let {
-            document.sortNote = it
+        Sorter.checkSpace(rows, table.source.size, freeSpaceForTest ?: folder.usableSpace)?.let { refusal ->
+            // Written in English in the sort code, as the desktop writes its limits.
+            document.sortNote = { refusal }
             updateStatus(document)
             return
         }
@@ -1193,7 +1235,7 @@ class MainActivity : Activity() {
                 return@execute
             } catch (error: Exception) {
                 Log.w(TAG, "sort failed", error)
-                main.post { if (!cancelled()) sortEnded(document, null, say(R.string.sort_failed, error.message.orEmpty())) }
+                main.post { if (!cancelled()) sortEnded(document, null) { say(R.string.sort_failed, error.message.orEmpty()) } }
                 return@execute
             }
             // scripts/measure.sh reads this line.
@@ -1205,7 +1247,7 @@ class MainActivity : Activity() {
     }
 
     /** A sort finished: show [order], or keep the view and say [note]. */
-    private fun sortEnded(document: Document, order: SortedOrder?, note: String?) {
+    private fun sortEnded(document: Document, order: SortedOrder?, note: (() -> String)?) {
         document.sorting = null
         document.sortNote = note
         sortCancel.visibility = View.GONE
@@ -1216,7 +1258,7 @@ class MainActivity : Activity() {
     private fun cancelSort(document: Document) {
         if (document.sorting == null) return
         document.sortGeneration.incrementAndGet()
-        sortEnded(document, null, say(R.string.sort_cancelled))
+        sortEnded(document, null) { say(R.string.sort_cancelled) }
     }
 
     private fun restoreOrder(document: Document) {
@@ -1298,9 +1340,7 @@ class MainActivity : Activity() {
         findViewById<ImageButton>(R.id.settings).setImageDrawable(SlidersDrawable(dp(20), palette.link))
         val (left, right) = Palette.dot(chosenTheme)
         themeButton.setImageDrawable(DotDrawable(left, right, dp(14), dp(1).toFloat().coerceAtLeast(1f)))
-        val name = themeName(chosenTheme)
-        themeButton.contentDescription = say(R.string.theme_accessible, name)
-        themeButton.tooltipText = say(R.string.theme_tooltip, name)
+        labelThemeButton()
         if (windowPalette == null) windowPalette = Palette.of(Theme.SYSTEM, systemDark())
         if (palette != windowPalette) {
             windowPalette = palette
@@ -1403,7 +1443,14 @@ class MainActivity : Activity() {
         return info.versionName.orEmpty()
     }
 
-    /** The settings sheet: theme, zoom and the version, at the bottom of the screen. */
+    private val languageChoices = listOf(
+        R.id.language_system to LanguageChoice.SYSTEM,
+        R.id.language_english to LanguageChoice.ENGLISH,
+        R.id.language_chinese to LanguageChoice.CHINESE_SIMPLIFIED,
+        R.id.language_japanese to LanguageChoice.JAPANESE,
+    )
+
+    /** The settings sheet: theme, zoom, language and the version, at the bottom of the screen. */
     private fun showSettings() {
         val sheet = Dialog(dialogContext())
         sheet.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
@@ -1422,11 +1469,15 @@ class MainActivity : Activity() {
         choices.setOnCheckedChangeListener { _, checked ->
             themeChoices.firstOrNull { it.first == checked }?.let { (_, chosen) -> if (chosen != chosenTheme) chooseTheme(chosen) }
         }
+        for ((id, choice) in languageChoices) sheet.findViewById<RadioButton>(id).isChecked = choice == chosenLanguage
+        sheet.findViewById<RadioGroup>(R.id.language_choices).setOnCheckedChangeListener { _, checked ->
+            languageChoices.firstOrNull { it.first == checked }?.let { (_, chosen) -> if (chosen != chosenLanguage) chooseLanguage(chosen) }
+        }
+        labelSheet(sheet)
         sheet.findViewById<TextView>(R.id.zoom_value).text = say(R.string.zoom_percent, Zoom.percent(zoom))
         sheet.findViewById<View>(R.id.zoom_in).setOnClickListener { setZoom(Zoom.step(zoom, 1)) }
         sheet.findViewById<View>(R.id.zoom_out).setOnClickListener { setZoom(Zoom.step(zoom, -1)) }
         sheet.findViewById<View>(R.id.zoom_reset).setOnClickListener { setZoom(Zoom.step(zoom, 0)) }
-        sheet.findViewById<TextView>(R.id.settings_version).text = say(R.string.settings_version, versionName())
         sheet.findViewById<View>(R.id.settings_close).setOnClickListener { sheet.dismiss() }
         sheet.setOnDismissListener { if (settingsSheet === sheet) settingsSheet = null }
         colourSheet(sheet)
@@ -1434,13 +1485,41 @@ class MainActivity : Activity() {
         sheet.show()
     }
 
+    /**
+     * Puts the sheet's text in [words]. Each language is named in itself, as
+     * on the desktop, and marked with its locale so TalkBack reads it in that
+     * language and its characters are drawn in that language's forms.
+     */
+    private fun labelSheet(sheet: Dialog) {
+        sheet.findViewById<TextView>(R.id.settings_title).text = say(R.string.settings)
+        sheet.findViewById<Button>(R.id.settings_close).apply {
+            text = say(R.string.close)
+            contentDescription = say(R.string.close_settings)
+        }
+        sheet.findViewById<TextView>(R.id.theme_label).text = say(R.string.theme)
+        for ((id, choice) in themeChoices) sheet.findViewById<RadioButton>(id).text = say(choice.title)
+        sheet.findViewById<TextView>(R.id.zoom_label).text = say(R.string.zoom)
+        sheet.findViewById<View>(R.id.zoom_out).contentDescription = say(R.string.zoom_out)
+        sheet.findViewById<View>(R.id.zoom_in).contentDescription = say(R.string.zoom_in)
+        sheet.findViewById<Button>(R.id.zoom_reset).text = say(R.string.zoom_reset)
+        sheet.findViewById<TextView>(R.id.language_label).text = say(R.string.language)
+        sheet.findViewById<RadioButton>(R.id.language_system).text = say(R.string.language_system)
+        sheet.findViewById<RadioButton>(R.id.language_english).text = inLocale(say(R.string.language_english), Language.ENGLISH)
+        sheet.findViewById<RadioButton>(R.id.language_chinese).text = inLocale(say(R.string.language_chinese), Language.CHINESE_SIMPLIFIED)
+        sheet.findViewById<RadioButton>(R.id.language_japanese).text = inLocale(say(R.string.language_japanese), Language.JAPANESE)
+        sheet.findViewById<TextView>(R.id.settings_version).text = say(R.string.settings_version, versionName())
+    }
+
+    private fun inLocale(text: String, language: Language): CharSequence =
+        SpannableString(text).apply { setSpan(LocaleSpan(Locale.forLanguageTag(language.tag)), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
+
     private fun colourSheet(sheet: Dialog) {
         sheet.window?.setBackgroundDrawable(ColorDrawable(palette.surface))
         sheet.findViewById<TextView>(R.id.settings_title).setTextColor(palette.textPrimary)
         sheet.findViewById<TextView>(R.id.zoom_value).setTextColor(palette.textPrimary)
-        for (id in listOf(R.id.theme_label, R.id.zoom_label, R.id.settings_version)) sheet.findViewById<TextView>(id).setTextColor(palette.textSecondary)
+        for (id in listOf(R.id.theme_label, R.id.zoom_label, R.id.language_label, R.id.settings_version)) sheet.findViewById<TextView>(id).setTextColor(palette.textSecondary)
         for (id in listOf(R.id.settings_close, R.id.zoom_in, R.id.zoom_out, R.id.zoom_reset)) sheet.findViewById<Button>(id).setTextColor(palette.link)
-        for ((id, _) in themeChoices) {
+        for (id in themeChoices.map { it.first } + languageChoices.map { it.first }) {
             val button = sheet.findViewById<RadioButton>(id)
             button.setTextColor(palette.textPrimary)
             button.buttonTintList = ColorStateList.valueOf(palette.link)
@@ -1468,6 +1547,70 @@ class MainActivity : Activity() {
 
     /** [id] in the interface language, filled in with [values]. */
     private fun say(id: Int, vararg values: Any): String = words.getString(id, *values)
+
+    private fun labelThemeButton() {
+        val name = themeName(chosenTheme)
+        themeButton.contentDescription = say(R.string.theme_accessible, name)
+        themeButton.tooltipText = say(R.string.theme_tooltip, name)
+    }
+
+    // Language
+
+    /** The phone's first language, such as en-US or zh-Hans-CN. */
+    private fun systemLanguageTag(): String = Resources.getSystem().configuration.locales[0].toLanguageTag()
+
+    /**
+     * The interface text in [language]: the activity's own resources when
+     * Android picked that table for them, as it does for the phone's
+     * language, or else the same resources read in [language]'s locale.
+     */
+    private fun wordsIn(language: Language): Resources {
+        if (resources.getString(R.string.language_tag) == language.tag) return resources
+        val configuration = Configuration(resources.configuration)
+        configuration.setLocales(LocaleList(Locale.forLanguageTag(language.tag)))
+        return createConfigurationContext(configuration).resources
+    }
+
+    /** Puts the interface text in [words] on the views the layout made. */
+    private fun label() {
+        findViewById<Button>(R.id.sheet).text = say(R.string.sheet)
+        findViewById<Button>(R.id.find).text = say(R.string.find)
+        findViewById<Button>(R.id.open).text = say(R.string.open)
+        findViewById<View>(R.id.settings).contentDescription = say(R.string.settings)
+        findViewById<View>(R.id.more).contentDescription = say(R.string.more)
+        findText.hint = say(R.string.find_hint)
+        matchCase.text = say(R.string.match_case)
+        findViewById<View>(R.id.find_previous).contentDescription = say(R.string.find_previous)
+        findViewById<View>(R.id.find_next).contentDescription = say(R.string.find_next)
+        findViewById<Button>(R.id.find_close).text = say(R.string.close)
+        sortCancel.text = say(R.string.cancel)
+        findViewById<Button>(R.id.message_open).text = say(R.string.open_file)
+        header.contentDescription = say(R.string.header_description)
+    }
+
+    /**
+     * A Language choice from the settings sheet, as on the desktop: saved
+     * next to the theme and shown at once, keeping the open file, the place
+     * in it, the sort and the hidden columns.
+     */
+    private fun chooseLanguage(choice: LanguageChoice) {
+        chosenLanguage = choice
+        saved.language = choice
+        val next = wordsIn(choice.resolve(systemLanguageTag()))
+        if (next.getString(R.string.language_tag) == words.getString(R.string.language_tag)) return
+        words = next
+        label()
+        labelThemeButton()
+        messageWords?.let { messageText.text = it() }
+        val names = columnNames()
+        style.names = names
+        document?.let { document ->
+            document.state.columns.rename(names)
+            relayout(document)
+            updateStatus(document)
+        }
+        settingsSheet?.let { labelSheet(it) }
+    }
 
     /** "Dusk", or "System (Dark)", so the name never depends on colour alone. */
     private fun themeName(theme: Theme): String =
@@ -1514,6 +1657,8 @@ class MainActivity : Activity() {
     internal fun goToRowForTest(number: Long) = goTo(number - 1)
     internal val paletteForTest: Palette get() = palette
     internal val themeForTest: Theme get() = chosenTheme
+    internal val languageForTest: LanguageChoice get() = chosenLanguage
+    internal val wordsForTest: Resources get() = words
     internal val zoomForTest: Double get() = zoom
 
     /** Row views made since the activity started; a zoom step should reuse them. */

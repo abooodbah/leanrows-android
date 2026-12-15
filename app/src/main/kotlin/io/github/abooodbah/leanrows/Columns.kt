@@ -31,8 +31,12 @@ class Columns(
     /** The zoom that [padding], [minimum], [maximum] and [measure] are at now. */
     private val zoom: Double = Zoom.DEFAULT,
     /** The table's own titles, in the interface language. */
-    val names: ColumnNames = ColumnNames.ENGLISH,
+    names: ColumnNames = ColumnNames.ENGLISH,
 ) {
+    /** The table's own titles, in the interface language; [rename] changes them. */
+    var names: ColumnNames = names
+        private set
+
     private var sized = false
 
     /** The current zoom over [zoom]: 1 until the zoom changes. */
@@ -141,6 +145,32 @@ class Columns(
             }
         }
         return changed
+    }
+
+    /**
+     * Titles the columns in [names], when the interface language changes.
+     * Lettered columns keep their letters. A column only grows to fit its
+     * new title, as it grows for a wider cell, so nothing else moves.
+     */
+    fun rename(names: ColumnNames) {
+        this.names = names
+        titles = when {
+            preview -> listOf(names.preview)
+            lettered -> titles
+            else -> titles.indices.map { names.column(it + 1) }
+        }
+        for (index in titles.indices) {
+            val wanted = width(titles[index])
+            if (wanted > widths[index]) {
+                widths[index] = wanted
+                base[index] = wanted / scale
+            }
+        }
+        val row = width(names.row)
+        if (row > rowNumberWidth) {
+            rowNumberWidth = row
+            baseRowNumberWidth = row / scale
+        }
     }
 
     /** Makes the row number column wide enough for [rows]. Returns true when it grew. */

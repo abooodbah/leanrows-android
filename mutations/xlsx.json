@@ -122,8 +122,8 @@
     "name": "Never show the Sheet button",
     "suite": "device",
     "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/MainActivity.kt",
-    "old": "if (workbook != null && workbook.book.sheets.size > 1) View.VISIBLE else View.GONE",
-    "new": "View.GONE"
+    "old": "toolbar.want(sheetButton, workbook != null && workbook.book.sheets.size > 1)",
+    "new": "toolbar.want(sheetButton, false)"
   },
   {
     "name": "Column 1 instead of A",

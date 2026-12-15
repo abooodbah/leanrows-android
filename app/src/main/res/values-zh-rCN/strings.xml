@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Simplified Chinese, from desktop LeanRows v0.8.0 (crates/leanrows-win32/src/localization/chinese.rs).
+  Written by tools/l10n/generate.py; change mapping.json and run it again rather
+  than editing this file. Strings that exist only on Android are not here and
+  show in English.
+-->
+<resources>
+    <!-- Which table the app reads; not shown. -->
+    <string name="language_tag">zh-CN</string>
+    <string name="find">查找</string>
+    <string name="find_hint">在文件中查找</string>
+    <string name="find_previous">查找上一个</string>
+    <string name="find_next">查找下一个</string>
+    <string name="match_case">区分大小写</string>
+    <string name="go_to_row">转到行</string>
+    <string name="open">打开文件</string>
+    <string name="open_file">打开数据文件</string>
+    <string name="theme">主题</string>
+    <string name="settings">设置</string>
+    <string name="zoom">缩放</string>
+    <string name="zoom_in">放大</string>
+    <string name="zoom_out">缩小</string>
+    <string name="zoom_reset">重置</string>
+    <string name="close_settings">关闭设置</string>
+    <string name="cancel">取消</string>
+    <string name="sort_text_ascending">按文本升序排序</string>
+    <string name="sort_text_descending">按文本降序排序</string>
+    <string name="sort_numbers_ascending">按数值升序排序</string>
+    <string name="sort_numbers_descending">按数值降序排序</string>
+    <string name="restore_order">恢复原始顺序</string>
+    <string name="cancel_sort">取消排序</string>
+    <string name="hide_column">隐藏列</string>
+    <string name="hide_column_choose">隐藏列</string>
+    <string name="show_all_columns">显示所有列</string>
+    <string name="status_opening">正在打开文件…</string>
+    <string name="status_separator_detected">分隔符：%1$s（自动检测）</string>
+    <string name="status_separator_line">分隔符：%1$s（来自 sep= 行）</string>
+    <string name="status_separator_chosen">分隔符：%1$s（手动选择）</string>
+    <string name="status_encoding_detected">编码：%1$s（自动检测）</string>
+    <string name="status_encoding_chosen">编码：%1$s（手动选择）</string>
+    <string name="separator_comma">逗号</string>
+    <string name="separator_semicolon">分号</string>
+    <string name="separator_tab">制表符</string>
+    <string name="separator_pipe">竖线</string>
+    <string name="status_one_hidden">已隐藏 1 列</string>
+    <string name="status_many_hidden">已隐藏 %1$s 列</string>
+    <string name="status_empty_file">此文件没有任何行。</string>
+    <string name="row_column">行</string>
+    <string name="preview_column">预览</string>
+    <string name="data_column">第 %1$s 列</string>
+    <string name="accessible_row">第 %1$s 行</string>
+    <string name="cell_empty">（空）</string>
+    <string name="go">转到</string>
+    <string name="find_empty">请输入要查找的文本</string>
+    <string name="find_not_encodable">无法查找 %1$s：此文件按 %2$s 读取，其中没有这个字符。</string>
+    <string name="find_none_hidden">" 隐藏列也会被搜索"</string>
+    <string name="find_match_hidden">" · 隐藏列也会被搜索"</string>
+    <string name="sort_hidden_marker">" (已隐藏)"</string>
+    <string name="sort_mode_text">文本</string>
+    <string name="sort_mode_numbers">数值</string>
+    <string name="sort_ascending">升序</string>
+    <string name="sort_descending">降序</string>
+    <string name="sort_failed">排序失败：%1$s</string>
+    <string name="sort_cancelled">排序已取消 · 保留之前的顺序</string>
+    <string name="column_only_data">只能隐藏数据列。</string>
+    <string name="column_already_hidden">该列已隐藏。</string>
+    <string name="column_last_shown">无法隐藏最后一个可见列。</string>
+    <string name="column_hid">已在视图中隐藏 %1$s。文件未更改。</string>
+    <string name="column_hid_sorted">" 行仍按该列排序。"</string>
+    <string name="column_showing_all">已显示全部 %1$s 列。</string>
+    <string name="column_all_shown">所有列均已显示。</string>
+    <string name="separator">分隔符</string>
+    <string name="separator_menu_comma">逗号 (,)</string>
+    <string name="separator_menu_semicolon">分号 (;)</string>
+    <string name="separator_menu_tab">制表符</string>
+    <string name="separator_menu_pipe">竖线 (|)</string>
+    <string name="encoding">编码</string>
+    <string name="encoding_menu_utf8">按 UTF-8 读取</string>
+    <string name="encoding_menu_windows_1252">按 Windows-1252（西欧语言）读取</string>
+    <string name="theme_system">跟随系统</string>
+    <string name="theme_light">浅色</string>
+    <string name="theme_dark">深色</string>
+    <string name="theme_dim">暗淡</string>
+    <string name="theme_dusk">暮色</string>
+    <string name="theme_system_resolved">跟随系统（%1$s）</string>
+    <string name="theme_accessible">主题：%1$s。按下可切换主题。</string>
+    <string name="theme_tooltip">主题：%1$s</string>
+    <string name="settings_version">LeanRows %1$s</string>
+    <string name="language">语言</string>
+    <string name="language_system">跟随系统</string>
+</resources>
