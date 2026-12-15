@@ -17,7 +17,7 @@ object Fields {
     /** The cells of [record]. A line format gives one cell with the whole line. */
     fun cells(record: ByteArray, length: Int, format: Format, recordTruncated: Boolean = false): List<String> {
         val delimiter = format.delimiter ?: return listOf(
-            CellText.decode(record, 0, minOf(length, MAX_RECORD_BYTES), recordTruncated || length > MAX_RECORD_BYTES),
+            CellText.decode(record, 0, minOf(length, MAX_RECORD_BYTES), recordTruncated || length > MAX_RECORD_BYTES, format.encoding),
         )
         val cells = ArrayList<String>(8)
         var remaining = MAX_RECORD_BYTES
@@ -28,7 +28,7 @@ object Fields {
 
         fun finishField() {
             if (cells.size < MAX_FIELDS) {
-                cells += CellText.decode(field.toByteArray(), 0, field.size(), fieldTruncated)
+                cells += CellText.decode(field.toByteArray(), 0, field.size(), fieldTruncated, format.encoding)
             }
             field.reset()
             fieldTruncated = false
@@ -67,12 +67,14 @@ object Fields {
     }
 }
 
-/** Turns field bytes into text the way the desktop shows them. */
+/** Turns field bytes into text the way the desktop shows them, in the file's encoding. */
 object CellText {
     private val HEX = "0123456789ABCDEF".toCharArray()
 
     /**
-     * Valid UTF-8 is shown as text. Each invalid byte becomes \xNN, line
+     * Valid UTF-8 is shown as text, or in [encoding] Windows-1252 every byte
+     * but the five it does not define. Each byte that is not text becomes
+     * \xNN, line
      * breaks and tabs become \n, \r and \t, NUL becomes \0, and other control
      * characters become \u{NN}, so nothing hidden or misleading reaches the
      * screen. Text past [Fields.MAX_CELL_CHARS] is cut and marked.
@@ -89,13 +91,18 @@ object CellText {
             }
             val lead = bytes[index].toInt() and 0xFF
             val size = when {
-                lead < 0x80 -> 1
+                lead < 0x80 || encoding == TextEncoding.WINDOWS_1252 -> 1
                 lead in 0xC2..0xDF -> 2
                 lead in 0xE0..0xEF -> 3
                 lead in 0xF0..0xF4 -> 4
                 else -> 0
             }
-            val codePoint = if (size == 0 || index + size > end) -1 else decodeAt(bytes, index, size)
+            val codePoint = when {
+                lead < 0x80 -> lead
+                encoding == TextEncoding.WINDOWS_1252 -> windows1252Char(lead)
+                size == 0 || index + size > end -> -1
+                else -> decodeAt(bytes, index, size)
+            }
             if (codePoint < 0) {
                 appendLimited(out, "\\x" + HEX[lead shr 4] + HEX[lead and 0xF])
                 index++

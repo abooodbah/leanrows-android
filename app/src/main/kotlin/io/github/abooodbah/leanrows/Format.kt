@@ -44,15 +44,15 @@ data class Format(val kind: Kind, val separator: Separator?, val encoding: TextE
 
         /**
          * The format a text file is read with: [infer] from its name, content
-         * type and [head], its first bytes, then for CSV the separator the
-         * desktop would choose from [sample], which is read only then.
-         * TSV keeps the tab, as on the desktop.
+         * type and [head], its first bytes, then the encoding the desktop
+         * would choose from [sample], its first 64 KiB, and for CSV the
+         * separator from the same sample. TSV keeps the tab, as on the desktop.
          */
         fun decide(name: String?, mimeType: String?, head: ByteArray, sample: () -> Sample): Reading {
-            val format = infer(name, mimeType, head)
+            val first = sample()
+            val format = infer(name, mimeType, head).withEncoding(TextEncoding.detect(first.bytes, first.wholeFile))
             return when (format.kind) {
                 Kind.CSV -> {
-                    val first = sample()
                     val guess = detectSeparator(first.bytes, first.wholeFile)
                     val origin = when (guess.evidence) {
                         SeparatorEvidence.SEP_LINE -> SeparatorOrigin.SEP_LINE
@@ -138,7 +138,7 @@ enum class SeparatorOrigin {
 /** The format a text file is read with, and how its separator was decided (null for lines). */
 data class Reading(val format: Format, val origin: SeparatorOrigin?)
 
-/** The first bytes of a file that separator detection reads, and whether they are all of it. */
+/** The first bytes of a file that encoding and separator detection read, and whether they are all of it. */
 class Sample(val bytes: ByteArray, val wholeFile: Boolean) {
     companion object {
         /** Reads at most [SEPARATOR_SAMPLE_BYTES] from the start of [source]. */

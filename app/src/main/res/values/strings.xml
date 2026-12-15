@@ -65,6 +65,8 @@
     <string name="status_separator_detected">Separator: %1$s (detected)</string>
     <string name="status_separator_line">Separator: %1$s (from the sep= line)</string>
     <string name="status_separator_chosen">Separator: %1$s (chosen)</string>
+    <!-- Named when a text file is not read as UTF-8: "Encoding: Windows-1252 (detected)". -->
+    <string name="status_encoding_detected">Encoding: %1$s (detected)</string>
     <string name="separator_comma">comma</string>
     <string name="separator_semicolon">semicolon</string>
     <string name="separator_tab">tab</string>
@@ -98,6 +100,7 @@
     <string name="find_empty">Enter text to find.</string>
     <string name="find_searching">Finding “%1$s”…</string>
     <string name="find_stopped">Find stopped: %1$s</string>
+    <string name="find_not_encodable">Find cannot search for %1$s: the file is read as %2$s, which has no such character.</string>
     <string name="find_none">No row contains “%1$s”.</string>
     <string name="find_none_case">" Case must match."</string>
     <string name="find_none_hidden">" Hidden columns are searched too."</string>
