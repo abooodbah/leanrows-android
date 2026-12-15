@@ -468,9 +468,10 @@ internal class Scratch(private val file: RandomAccessFile, private val sorter: S
  * reads its rows from there.
  */
 private class SpanReader(private val source: ByteSource, format: Format) {
-    private val scanner = RecordScanner(format)
+    // The rows start where the table's do, after a byte order mark.
+    private var position = startAfterMark(source)
+    private val scanner = RecordScanner(format, position)
     private val chunk = ByteArray(Table.CHUNK)
-    private var position = 0L
     private var spans = LongArray(1024)
     private var head = 0
     private var tail = 0
