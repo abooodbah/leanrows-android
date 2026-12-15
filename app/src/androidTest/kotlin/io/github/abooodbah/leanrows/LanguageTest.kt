@@ -9,6 +9,7 @@ import android.os.ParcelFileDescriptor
 import android.util.Log
 import android.view.View
 import android.view.ViewGroup
+import android.widget.LinearLayout
 import android.widget.RadioButton
 import android.widget.ScrollView
 import android.widget.TextView
@@ -23,6 +24,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 /**
@@ -346,10 +348,13 @@ class LanguageTest {
                         val fileName = view.id == R.id.title && shown != view.resources.getString(R.string.app_name)
                         val minimum = minOf(view.paint.measureText(shown), 64 * view.resources.displayMetrics.density)
                         if (fileName && innerWidth + 1 < minimum) problems += "$what: $innerWidth px for a file name"
-                        // A single-line layout reports the whole text's width even when it draws
-                        // the shortened text, so a file name is only checked for its room above.
                         for (line in 0 until layout.lineCount) {
-                            if (fileName) break
+                            if (fileName) {
+                                // A single-line layout reports the whole name's width even when it
+                                // draws it shortened, so a name wider than its room needs the ellipsis.
+                                problems += titleCut(view).map { "$what: $it" }
+                                break
+                            }
                             if (layout.getEllipsisCount(line) > 0) problems += "$what: line ${line + 1} is cut with an ellipsis"
                             // Without the spaces at the end of a wrapped line, which are not drawn.
                             val width = layout.getLineMax(line)
@@ -457,6 +462,94 @@ class LanguageTest {
         }
         // One problem a line, so the CI summary shows each.
         assertTrue("${choice.key} at 320 dp, ${problems.size} problems:\n" + problems.joinToString("\n"), problems.isEmpty())
+    }
+
+    /**
+     * How [title] cuts a file name that is wider than its room: not at all
+     * when the name fits or is shortened in the middle, as before 0.4.0.
+     * Otherwise what the title's text and layout are, for the test log.
+     */
+    private fun titleCut(title: TextView): List<String> {
+        val layout = title.layout ?: return listOf("not laid out")
+        val room = title.width - title.compoundPaddingLeft - title.compoundPaddingRight
+        val width = layout.getLineMax(0)
+        if (width <= room + 1) return emptyList()
+        val start = layout.getEllipsisStart(0)
+        val count = layout.getEllipsisCount(0)
+        val about = "${width.roundToInt()} px wide in $room px, ${title.text.javaClass.simpleName} in " +
+            "${layout.javaClass.simpleName}, ellipsis $count characters from $start, ellipsized width ${layout.ellipsizedWidth}"
+        return when {
+            count == 0 -> listOf("cut at the side with no ellipsis: $about")
+            start == 0 || start + count >= title.text.length -> listOf("not shortened in the middle: $about")
+            else -> emptyList()
+        }
+    }
+
+    /**
+     * At the emulator's own width a long file name is shortened in the
+     * middle with an ellipsis, as before 0.4.0, and not cut at the side by
+     * the buttons.
+     */
+    @Test
+    fun aLongFileNameIsShortenedInTheMiddleAtFullWidth() {
+        Viewer.view("file/desktop/weather-stations.csv").use { viewer ->
+            viewer.waitForScan()
+            viewer.waitFor("the title laid out") { !it.window.decorView.isLayoutRequested }
+            val title = viewer.onActivity { it.findViewById<TextView>(R.id.title) }
+            val (name, room, width) = viewer.onActivity {
+                Triple(title.text.toString(), title.width - title.compoundPaddingLeft - title.compoundPaddingRight, title.paint.measureText(title.text.toString()))
+            }
+            assertEquals("weather-stations.csv", name)
+            assertTrue("the name is $width px wide and has $room px, so this checks nothing", width > room + 1)
+            assertEquals(emptyList<String>(), viewer.onActivity { titleCut(title) })
+        }
+    }
+
+    /**
+     * The buttons give way again when the title changes. On a toolbar just
+     * too narrow for the app's name and every button, one button gives way
+     * on the empty screen; when a file opens on the same screen its name
+     * needs only 64 dp, and the button comes back.
+     */
+    @Test
+    fun aButtonThatGaveWayToTheAppsNameComesBackForAFileName() {
+        preferences.edit().putString("language", LanguageChoice.ENGLISH.key).commit()
+        val density = context.resources.displayMetrics.density
+        // Widths at the emulator's own size, where nothing gives way.
+        val (buttons, outside, appName) = Viewer.launch(Intent(Intent.ACTION_MAIN)).use { viewer ->
+            viewer.waitFor("the empty screen") { it.messageForTest != null && !it.window.decorView.isLayoutRequested }
+            assertEquals(emptyList<Int>(), viewer.gaveWay())
+            viewer.onActivity { activity ->
+                val toolbar = activity.findViewById<ToolbarLayout>(R.id.toolbar)
+                val title = activity.findViewById<TextView>(R.id.title)
+                var buttons = 0
+                for (index in 1 until toolbar.childCount) {
+                    val button = toolbar.getChildAt(index)
+                    if (button.visibility != View.VISIBLE) continue
+                    val params = button.layoutParams as LinearLayout.LayoutParams
+                    buttons += button.width + params.leftMargin + params.rightMargin
+                }
+                val appName = ceil(title.paint.measureText(title.text.toString())).toInt() + title.compoundPaddingLeft + title.compoundPaddingRight
+                // The screen's width outside the toolbar's room for the title and the buttons.
+                Triple(buttons, activity.window.decorView.width - toolbar.width + toolbar.paddingLeft + toolbar.paddingRight, appName)
+            }
+        }
+        val fileName = (64 * density).roundToInt()
+        assertTrue("the app's name is $appName px, so it does not need more room than a file name", appName > fileName + 8)
+        val screenWidth = outside + buttons + (fileName + appName) / 2
+        shell("wm size ${screenWidth}x${(640 * density).roundToInt()}")
+        Viewer.launch(Intent(Intent.ACTION_MAIN)).use { viewer ->
+            viewer.waitFor("$screenWidth px") { it.window.decorView.width == screenWidth }
+            viewer.waitFor("the empty screen") { it.messageForTest != null && !it.window.decorView.isLayoutRequested }
+            assertEquals("buttons that gave way to the app's name", 1, viewer.gaveWay().size)
+            val open = Intent(Intent.ACTION_VIEW).setDataAndType(Viewer.uri("file/desktop/weather-stations.csv"), "text/csv")
+            viewer.onActivity { instrumentation.callActivityOnNewIntent(it, open) }
+            viewer.waitForScan()
+            viewer.waitFor("the file's name laid out") {
+                it.findViewById<TextView>(R.id.title).text.toString() == "weather-stations.csv" && !it.window.decorView.isLayoutRequested
+            }
+            assertEquals("buttons that gave way to the file's name", emptyList<Int>(), viewer.gaveWay())
+        }
     }
 
     /**
