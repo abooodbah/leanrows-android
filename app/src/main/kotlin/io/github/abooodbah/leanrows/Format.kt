@@ -1,5 +1,7 @@
 package io.github.abooodbah.leanrows
 
+import java.io.IOException
+
 /**
  * How records and fields are found, as on the desktop: the kind of file
  * (DocumentFormat) and, for CSV and TSV, the separator its fields are split
@@ -39,12 +41,26 @@ data class Format(val kind: Kind, val separator: Separator?) {
 
         /**
          * The format a text file is read with: [infer] from its name, content
-         * type and [head], its first bytes.
+         * type and [head], its first bytes, then for CSV the separator the
+         * desktop would choose from [sample], which is read only then.
+         * TSV keeps the tab, as on the desktop.
          */
-        @Suppress("UNUSED_PARAMETER")
         fun decide(name: String?, mimeType: String?, head: ByteArray, sample: () -> Sample): Reading {
             val format = infer(name, mimeType, head)
-            return Reading(format, if (format.separator == null) null else SeparatorOrigin.KIND)
+            return when (format.kind) {
+                Kind.CSV -> {
+                    val first = sample()
+                    val guess = detectSeparator(first.bytes, first.wholeFile)
+                    val origin = when (guess.evidence) {
+                        SeparatorEvidence.SEP_LINE -> SeparatorOrigin.SEP_LINE
+                        SeparatorEvidence.SAMPLE -> SeparatorOrigin.SAMPLE
+                        SeparatorEvidence.DEFAULT -> SeparatorOrigin.KIND
+                    }
+                    Reading(format.withSeparator(guess.separator), origin)
+                }
+                Kind.TSV -> Reading(format, SeparatorOrigin.KIND)
+                Kind.JSONL, Kind.LOG -> Reading(format, null)
+            }
         }
 
         /**
@@ -120,6 +136,16 @@ data class Reading(val format: Format, val origin: SeparatorOrigin?)
 class Sample(val bytes: ByteArray, val wholeFile: Boolean) {
     companion object {
         /** Reads at most [SEPARATOR_SAMPLE_BYTES] from the start of [source]. */
-        fun of(source: ByteSource): Sample = Sample(ByteArray(0), false)
+        fun of(source: ByteSource): Sample {
+            val length = minOf(source.size, SEPARATOR_SAMPLE_BYTES.toLong()).toInt()
+            val bytes = ByteArray(length)
+            var filled = 0
+            while (filled < length) {
+                val read = source.read(filled.toLong(), bytes, filled, length - filled)
+                if (read <= 0) throw IOException("the file ended early")
+                filled += read
+            }
+            return Sample(bytes, length.toLong() == source.size)
+        }
     }
 }

@@ -112,6 +112,8 @@ class MainActivity : Activity() {
         val generation: Int,
         val workbook: Workbook? = null,
         val sheet: Int = 0,
+        /** How the separator of a CSV or TSV file was decided; null for lines and sheets. */
+        val separatorOrigin: SeparatorOrigin? = null,
     ) {
         /** Set when another sheet of the same workbook replaces this one. */
         var keepWorkbook = false
@@ -380,10 +382,16 @@ class MainActivity : Activity() {
                 showSheet(result.name, workbook, 0, opening)
                 return@Thread
             }
-            val format = Format.infer(result.name, mimeType, sample)
+            val reading = try {
+                decide(result.name, mimeType, sample, result.source)
+            } catch (error: IOException) {
+                result.source.close()
+                main.post { if (generation.get() == opening) openFailed(error) }
+                return@Thread
+            }
             main.post {
                 if (generation.get() == opening) {
-                    show(result.name, Table(result.source, format), result.source, opening)
+                    show(result.name, Table(result.source, reading.format), result.source, opening, separatorOrigin = reading.origin)
                 } else {
                     result.source.close()
                 }
@@ -481,8 +489,21 @@ class MainActivity : Activity() {
     private fun openText(text: String, type: String?) {
         val opening = begin()
         val bytes = text.toByteArray(Charsets.UTF_8)
-        val format = Format.infer(null, type, bytes.copyOf(minOf(bytes.size, 4096)))
-        show(say(R.string.shared_text), Table(ByteArraySource(bytes), format), null, opening)
+        val source = ByteArraySource(bytes)
+        val reading = decide(null, type, bytes.copyOf(minOf(bytes.size, 4096)), source)
+        show(say(R.string.shared_text), Table(source, reading.format), null, opening, separatorOrigin = reading.origin)
+    }
+
+    /**
+     * The format of a text file, with the separator of a CSV file chosen from
+     * its first 64 KiB as the desktop chooses it.
+     */
+    private fun decide(name: String?, mimeType: String?, head: ByteArray, source: ByteSource): Reading {
+        val started = SystemClock.elapsedRealtimeNanos()
+        val reading = Format.decide(name, mimeType, head) { Sample.of(source) }
+        // scripts/measure.sh reads this line.
+        Log.i(TAG, "format ${reading.format.kind} with ${reading.format.separator} (${reading.origin}) in ${(SystemClock.elapsedRealtimeNanos() - started) / 1000} us")
+        return reading
     }
 
     /** Stops work on the current file and returns the new generation. */
@@ -506,10 +527,11 @@ class MainActivity : Activity() {
         opening: Int,
         workbook: Workbook? = null,
         sheet: Int = 0,
+        separatorOrigin: SeparatorOrigin? = null,
     ) {
         val state = TableState(style, style.columns(table.format.delimiter == null, lettered = workbook != null))
         state.viewportWidth = list.width
-        val document = Document(name, table, closeable, state, opening, workbook, sheet)
+        val document = Document(name, table, closeable, state, opening, workbook, sheet, separatorOrigin)
         findViewById<View>(R.id.sheet).visibility =
             if (workbook != null && workbook.book.sheets.size > 1) View.VISIBLE else View.GONE
         this.document = document
@@ -626,12 +648,14 @@ class MainActivity : Activity() {
             else -> say(R.string.status_indexing, numbers.format(rows))
         }
         val workbook = document.workbook
-        parts += if (workbook != null) say(R.string.status_sheet, workbook.book.sheets[document.sheet].name) else when (table.format.kind) {
+        val kind = if (workbook != null) say(R.string.status_sheet, workbook.book.sheets[document.sheet].name) else when (table.format.kind) {
             Format.Kind.CSV -> say(R.string.format_csv)
             Format.Kind.TSV -> say(R.string.format_tsv)
             Format.Kind.JSONL -> say(R.string.format_jsonl)
             Format.Kind.LOG -> say(R.string.format_text)
         }
+        parts += kind
+        separatorNote(table.format, document.separatorOrigin)?.let { parts += it }
         document.order?.let { parts += say(R.string.status_sorted_by, describe(document, it.request)) }
         when (val hidden = document.state.columns.hiddenCount) {
             0 -> Unit
@@ -639,13 +663,36 @@ class MainActivity : Activity() {
             else -> parts += say(R.string.status_many_hidden, numbers.format(hidden))
         }
         var text = parts.joinToString(" · ")
-        if (table.scanned && rows == 0L) text = say(R.string.status_empty_file) + " · " + parts.last()
+        if (table.scanned && rows == 0L) text = say(R.string.status_empty_file) + " · " + kind
         if (document.sorting != null) text = document.sortProgress
         document.sortNote?.let { text += "\n" + it }
         document.columnNote?.let { text += "\n" + it }
         if (table.unterminatedQuote) text += "\n" + say(R.string.status_unterminated_quote)
         document.scanError?.let { text += "\n" + say(R.string.status_reading_stopped, it.message.orEmpty()) }
         status.text = text
+    }
+
+    /**
+     * Names a separator that is not the format's own, and how it was
+     * decided, as the desktop's status bar does. The comma of a CSV file and
+     * the tab of a TSV file are not named.
+     */
+    private fun separatorNote(format: Format, origin: SeparatorOrigin?): String? {
+        val separator = format.separator ?: return null
+        if (separator == format.kind.separator) return null
+        val name = say(
+            when (separator) {
+                Separator.COMMA -> R.string.separator_comma
+                Separator.SEMICOLON -> R.string.separator_semicolon
+                Separator.TAB -> R.string.separator_tab
+                Separator.PIPE -> R.string.separator_pipe
+            },
+        )
+        return when (origin) {
+            SeparatorOrigin.SAMPLE -> say(R.string.status_separator_detected, name)
+            SeparatorOrigin.SEP_LINE -> say(R.string.status_separator_line, name)
+            SeparatorOrigin.KIND, null -> null
+        }
     }
 
     private fun pickFile() {

@@ -82,8 +82,10 @@ class SeparatorFileTest {
     @Test fun aFileWithoutANameIsDetectedWhenItsTypeOrContentSaysCsv() {
         val bytes = File(desktop, "inline-semicolon.csv").readBytes()
         assertEquals(Separator.SEMICOLON, Format.decide(null, "text/csv", bytes) { Sample.of(ByteArraySource(bytes)) }.format.separator)
-        // The decimal commas make it look like CSV, and then the semicolon wins.
-        assertEquals(Separator.SEMICOLON, Format.decide(null, null, bytes) { Sample.of(ByteArraySource(bytes)) }.format.separator)
+        // Without a name or type, commas on most lines make it CSV, and then
+        // the semicolon wins over the decimal commas.
+        val prices = "Name;Price;Qty\nApple;1,50;3\nPear;2,25;10\n".toByteArray()
+        assertEquals(Separator.SEMICOLON, Format.decide(null, null, prices) { Sample.of(ByteArraySource(prices)) }.format.separator)
     }
 
     @Test fun theSampleIsTheFirst64KiBAndSaysWhetherItIsTheWholeFile() {
