@@ -63,11 +63,12 @@ class ThemeTest {
         assertEquals("Theme: System (Light). Activate to change theme.", button.contentDescription)
         assertEquals("Theme: System (Light)", button.tooltipText)
         viewer.assertShows(Palette.LIGHT)
+        val names = mapOf(Theme.LIGHT to "Light", Theme.DARK to "Dark", Theme.DIM to "Dim", Theme.DUSK to "Dusk")
         for ((theme, palette) in listOf(Theme.LIGHT to Palette.LIGHT, Theme.DARK to Palette.DARK, Theme.DIM to Palette.DIM, Theme.DUSK to Palette.DUSK)) {
             viewer.onActivity { it.findViewById<View>(R.id.theme).performClick() }
-            viewer.waitFor(theme.title) { it.themeForTest == theme }
+            viewer.waitFor(theme.key) { it.themeForTest == theme }
             viewer.assertShows(palette)
-            assertEquals("Theme: ${theme.title}", button.tooltipText)
+            assertEquals("Theme: ${names[theme]}", button.tooltipText)
             assertEquals(Palette.dot(theme), viewer.onActivity { it.dotForTest })
         }
         viewer.onActivity { it.findViewById<View>(R.id.theme).performClick() }

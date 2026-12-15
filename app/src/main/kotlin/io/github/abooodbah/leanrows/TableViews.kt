@@ -22,7 +22,13 @@ import kotlin.math.roundToInt
  * Sizes and paints shared by the header and every row. [apply] sets a
  * theme's colours and the table zoom; only the table is zoomed.
  */
-class TableStyle(context: Context, palette: Palette = Palette.LIGHT, zoom: Double = Zoom.DEFAULT) {
+class TableStyle(
+    context: Context,
+    palette: Palette = Palette.LIGHT,
+    zoom: Double = Zoom.DEFAULT,
+    /** The table's own words, in the interface language. */
+    var names: ColumnNames = ColumnNames.ENGLISH,
+) {
     private val metrics = context.resources.displayMetrics
     private fun dp(value: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value, metrics)
     private fun sp(value: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, value, metrics)
@@ -89,6 +95,7 @@ class TableStyle(context: Context, palette: Palette = Palette.LIGHT, zoom: Doubl
         measuredChars = if (preview) 240 else 80,
         lettered = lettered,
         zoom = zoom,
+        names = names,
     )
 
     /** The baseline that centres one line of [paint] in [height]. */
@@ -148,10 +155,10 @@ class RowView(context: Context, private val state: TableState) : View(context) {
             if (columns.isHidden(column)) "" else TextUtils.ellipsize(raw[column], style.text, widths[column] - 2 * style.padding, TextUtils.TruncateAt.END)
         }
         contentDescription = when {
-            row == null -> "Row $number"
+            row == null -> columns.names.row(number)
             // No filtered copy of the cells while every column is shown.
-            columns.hiddenCount == 0 -> "Row $number: " + raw.joinToString(", ")
-            else -> "Row $number: " + raw.filterIndexed { column, _ -> !columns.isHidden(column) }.joinToString(", ")
+            columns.hiddenCount == 0 -> columns.names.row(number, raw.joinToString(", "))
+            else -> columns.names.row(number, raw.filterIndexed { column, _ -> !columns.isHidden(column) }.joinToString(", "))
         }
         invalidate()
     }
@@ -247,8 +254,7 @@ class HeaderView @JvmOverloads constructor(context: Context, attrs: AttributeSet
         // Every tap counts: two quick taps reverse the order and back.
         gestures.setOnDoubleTapListener(null)
         isClickable = true
-        contentDescription = "Column titles. Tap a title to sort by it, tap it again to reverse, tap Row for the file's order. " +
-            "Long-press a title for text or numeric order and to hide the column."
+        // The description, in the interface language, comes from MainActivity.
     }
 
     /** The column under [x], [ROW] for the row numbers, or [NONE]. */
@@ -294,7 +300,7 @@ class HeaderView @JvmOverloads constructor(context: Context, attrs: AttributeSet
             x += columnWidth
         }
         canvas.restore()
-        canvas.drawText(Columns.ROW, style.padding, baseline, style.title)
+        canvas.drawText(state.columns.names.row, style.padding, baseline, style.title)
         canvas.drawLine(left, 0f, left, height, style.rule)
         canvas.drawLine(0f, height - style.rule.strokeWidth / 2, width.toFloat(), height - style.rule.strokeWidth / 2, style.rule)
     }

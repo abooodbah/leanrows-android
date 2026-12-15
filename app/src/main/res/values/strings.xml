@@ -37,4 +37,101 @@
     <string name="show_all_columns">Show all columns</string>
     <string name="no_sort_xlsx">Sorting does not work on Excel workbooks yet.</string>
     <string name="empty">Open a CSV, TSV, JSON Lines, log or Excel .xlsx file to see its rows.\n\nLeanRows only reads the file. It has no network access.</string>
+
+    <!-- Opening a file -->
+    <string name="open_not_shared">LeanRows opens files that another app shares with it, or that you pick with Open.</string>
+    <string name="status_opening">Opening…</string>
+    <string name="status_copying">Copying the file from the app that shared it: %1$s</string>
+    <string name="size_megabytes">%1$s MB</string>
+    <string name="status_reading_sheet">Reading sheet %1$s…</string>
+    <string name="status_reading_sheet_rows">Reading sheet %1$s: %2$s rows so far</string>
+    <string name="shared_text">Shared text</string>
+    <string name="read_rows_failed">LeanRows could not read these rows: %1$s. The file may have changed. Open it again.</string>
+    <string name="open_no_space">There is not enough free space to open this file. The app that shared it sends it as a stream, which LeanRows has to copy before it can show it.</string>
+    <string name="open_not_allowed">LeanRows could not open this file. The app that shared it may no longer allow reading it.</string>
+    <string name="open_failed">LeanRows could not read this file: %1$s</string>
+    <string name="no_file_picker">This device has no file picker.</string>
+
+    <!-- The status line -->
+    <string name="status_one_row">1 row</string>
+    <string name="status_rows">%1$s rows</string>
+    <string name="status_indexing">Indexing: %1$s rows so far</string>
+    <string name="status_sheet">Excel, sheet %1$s</string>
+    <string name="format_csv" translatable="false">CSV</string>
+    <string name="format_tsv" translatable="false">TSV</string>
+    <string name="format_jsonl" translatable="false">JSON Lines</string>
+    <string name="format_text">text lines</string>
+    <string name="status_sorted_by">sorted by %1$s</string>
+    <string name="status_one_hidden">1 column hidden</string>
+    <string name="status_many_hidden">%1$s columns hidden</string>
+    <string name="status_empty_file">The file is empty</string>
+    <string name="status_unterminated_quote">The file ends inside a quoted field, so the last row runs to the end of the file.</string>
+    <string name="status_reading_stopped">Reading stopped early: %1$s</string>
+
+    <!-- Rows and cells -->
+    <string name="row_column">Row</string>
+    <string name="preview_column">Preview</string>
+    <string name="data_column">Column %1$s</string>
+    <string name="accessible_row">Row %1$s</string>
+    <string name="accessible_row_cells">Row %1$s: %2$s</string>
+    <string name="header_description">Column titles. Tap a title to sort by it, tap it again to reverse, tap Row for the file\'s order. Long-press a title for text or numeric order and to hide the column.</string>
+    <string name="cell_title">Row %1$s, %2$s</string>
+    <string name="cell_empty">(empty)</string>
+    <string name="clip_cell">%1$s, row %2$s</string>
+
+    <!-- Go to row -->
+    <string name="go_to_row_hint">1 to %1$s</string>
+    <string name="go">Go</string>
+    <string name="go_to_row_range">Enter a row from 1 to %1$s.</string>
+    <string name="go_to_row_indexed">Rows 1 to %1$s are indexed so far.</string>
+    <string name="sorted_order_failed">LeanRows could not read the sorted order: %1$s</string>
+
+    <!-- Find -->
+    <string name="find_empty">Enter text to find.</string>
+    <string name="find_searching">Finding “%1$s”…</string>
+    <string name="find_stopped">Find stopped: %1$s</string>
+    <string name="find_none">No row contains “%1$s”.</string>
+    <string name="find_none_case">" Case must match."</string>
+    <string name="find_none_hidden">" Hidden columns are searched too."</string>
+    <string name="find_match">“%1$s” in row %2$s</string>
+    <string name="find_from_top">", from the top"</string>
+    <string name="find_from_bottom">", from the bottom"</string>
+    <string name="find_match_hidden">" · hidden columns are searched too"</string>
+
+    <!-- Sorting -->
+    <string name="sort_description">%1$s%2$s, %3$s, %4$s</string>
+    <string name="sort_hidden_marker">" (hidden)"</string>
+    <string name="sort_mode_text">text</string>
+    <string name="sort_mode_numbers">numbers</string>
+    <string name="sort_ascending">ascending</string>
+    <string name="sort_descending">descending</string>
+    <string name="sort_starting">Sorting by %1$s…</string>
+    <string name="sort_progress">Sorting by %1$s: %2$s</string>
+    <string name="sort_phase_reading">%1$s%% read</string>
+    <string name="sort_phase_merging">merging, %1$s%%</string>
+    <string name="sort_phase_finishing">finishing, %1$s%%</string>
+    <string name="sort_failed">Sort failed: %1$s</string>
+    <string name="sort_cancelled">Sort cancelled. The order you had is kept.</string>
+
+    <!-- Hiding columns -->
+    <string name="column_only_data">Only data columns can be hidden.</string>
+    <string name="column_already_hidden">That column is already hidden.</string>
+    <string name="column_last_shown">The last shown column cannot be hidden.</string>
+    <string name="column_hid">Hid %1$s from the view. The file is unchanged.</string>
+    <string name="column_hid_sorted">" Rows stay sorted by it."</string>
+    <string name="column_showing_all">Showing all %1$s columns.</string>
+    <string name="column_all_shown">Every column is shown.</string>
+
+    <!-- Themes and zoom -->
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="theme_dim">Dim</string>
+    <string name="theme_dusk">Dusk</string>
+    <string name="theme_system_resolved">System (%1$s)</string>
+    <string name="theme_accessible">Theme: %1$s. Activate to change theme.</string>
+    <string name="theme_tooltip">Theme: %1$s</string>
+    <string name="zoom_percent">%1$s%%</string>
+    <string name="zoom_out_symbol" translatable="false">−</string>
+    <string name="zoom_in_symbol" translatable="false">+</string>
 </resources>

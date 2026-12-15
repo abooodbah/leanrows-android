@@ -43,8 +43,9 @@ class ThemesTest {
         assertEquals(Palette.LIGHT, Palette.of(Theme.SYSTEM, systemDark = false))
         assertEquals(Palette.DARK, Palette.of(Theme.SYSTEM, systemDark = true))
         assertEquals(Palette.DUSK, Palette.of(Theme.DUSK, systemDark = false))
-        assertEquals("System (Dark)", Theme.SYSTEM.displayName(systemDark = true))
-        assertEquals("Dim", Theme.DIM.displayName(systemDark = true))
+        assertEquals(Theme.DARK, Theme.SYSTEM.shown(systemDark = true))
+        assertEquals(Theme.LIGHT, Theme.SYSTEM.shown(systemDark = false))
+        assertEquals(Theme.DIM, Theme.DIM.shown(systemDark = true))
     }
 
     @Test fun theButtonCyclesInLeanMarksOrder() {

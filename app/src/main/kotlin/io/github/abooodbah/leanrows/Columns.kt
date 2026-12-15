@@ -30,6 +30,8 @@ class Columns(
     private val lettered: Boolean = false,
     /** The zoom that [padding], [minimum], [maximum] and [measure] are at now. */
     private val zoom: Double = Zoom.DEFAULT,
+    /** The table's own titles, in the interface language. */
+    val names: ColumnNames = ColumnNames.ENGLISH,
 ) {
     private var sized = false
 
@@ -42,7 +44,7 @@ class Columns(
     private var minimum = minimum
     private var maximum = maximum
 
-    var titles: List<String> = if (preview) listOf(PREVIEW) else emptyList()
+    var titles: List<String> = if (preview) listOf(names.preview) else emptyList()
         private set
 
     var widths: FloatArray = FloatArray(titles.size) { width(titles[it]) }
@@ -112,7 +114,7 @@ class Columns(
         val previousCount = titles.size
         val count = rows.maxOfOrNull { it.cells.size } ?: 0
         if (!preview && count > titles.size) {
-            titles = titles + (titles.size + 1..count).map { if (lettered) XlsxBook.columnName(it - 1) else "Column $it" }
+            titles = titles + (titles.size + 1..count).map { if (lettered) XlsxBook.columnName(it - 1) else names.column(it) }
             widths = widths.copyOf(count).also { grown ->
                 for (index in widths.size until count) grown[index] = width(titles[index])
             }
@@ -143,7 +145,7 @@ class Columns(
 
     /** Makes the row number column wide enough for [rows]. Returns true when it grew. */
     fun fitRowNumbers(rows: Long): Boolean {
-        val wanted = maxOf(width(ROW), measure(rows.toString()) + 2 * padding)
+        val wanted = maxOf(width(names.row), measure(rows.toString()) + 2 * padding)
         if (wanted <= rowNumberWidth) return false
         rowNumberWidth = wanted
         baseRowNumberWidth = wanted / scale
@@ -178,9 +180,30 @@ class Columns(
     private fun width(text: String): Float =
         (measure(if (text.length > measuredChars) text.substring(0, measuredChars) else text) + 2 * padding)
             .coerceIn(minimum, maximum)
+}
+
+/**
+ * The words the table uses itself, in the interface language: the titles of
+ * the row numbers, of the one column of line formats and of data column
+ * [column] (counted from 1), and how a screen reader names a row.
+ */
+class ColumnNames(
+    val row: String,
+    val preview: String,
+    private val data: (Int) -> String,
+    private val rowName: (String) -> String = { "Row $it" },
+    private val rowWithCells: (String, String) -> String = { number, cells -> "Row $number: $cells" },
+) {
+    fun column(number: Int): String = data(number)
+
+    /** "Row 12", for a row whose cells are not read yet. */
+    fun row(number: String): String = rowName(number)
+
+    /** "Row 12: a, b, c". */
+    fun row(number: String, cells: String): String = rowWithCells(number, cells)
 
     companion object {
-        const val ROW = "Row"
-        const val PREVIEW = "Preview"
+        /** The English words, for code that runs without the app's resources. */
+        val ENGLISH = ColumnNames("Row", "Preview", { "Column $it" })
     }
 }
