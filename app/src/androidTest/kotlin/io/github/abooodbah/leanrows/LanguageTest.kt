@@ -473,15 +473,15 @@ class LanguageTest {
         val layout = title.layout ?: return listOf("not laid out")
         val room = title.width - title.compoundPaddingLeft - title.compoundPaddingRight
         val width = layout.getLineMax(0)
-        if (width <= room + 1) return emptyList()
         val start = layout.getEllipsisStart(0)
         val count = layout.getEllipsisCount(0)
         val about = "${width.roundToInt()} px wide in $room px, ${title.text.javaClass.simpleName} in " +
             "${layout.javaClass.simpleName}, ellipsis $count characters from $start, ellipsized width ${layout.ellipsizedWidth}"
+        // A layout shortened at the end reports the shortened width, so the place of the ellipsis is checked first.
         return when {
-            count == 0 -> listOf("cut at the side with no ellipsis: $about")
-            start == 0 || start + count >= title.text.length -> listOf("not shortened in the middle: $about")
-            else -> emptyList()
+            count > 0 && (start == 0 || start + count >= title.text.length) -> listOf("not shortened in the middle: $about")
+            count > 0 || width <= room + 1 -> emptyList()
+            else -> listOf("cut at the side with no ellipsis: $about")
         }
     }
 
