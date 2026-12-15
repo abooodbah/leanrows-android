@@ -227,7 +227,10 @@ Zoom did not exist before 0.2.0; it is measured with the settings sheet.
   so the language step can relabel the open screen. The .xlsx reader's
   messages and the sort limits stay in English in the code for now, as the
   desktop writes its reader messages in English. The APK grew by 8,448
-  bytes, the new string resources.
+  bytes, the new string resources (run 49541729034, numbers below).
+- The app's version in the settings sheet (#43): the sheet ends with
+  "LeanRows" and the installed `versionName`, read from the package
+  manager, as the desktop's settings show it. No update check.
 
 0.3.0, released 2026-11-18 (tag v0.3.0, GitHub release with the APK, the
 bundle and their `.sha256` files); after it, the Play description (#37)
@@ -326,8 +329,6 @@ and the README, site and screenshots (#38):
 
 ## In progress
 
-- Step 4, the app's version in the settings sheet (branch
-  `ccr-48c57e88-pl43xg-version`).
 - Step 5, the byte order mark (#42).
 - Step 6, separators (branch `ccr-48c57e88-pl43xg-separators`).
 - Step 7, More > Separator (branch `ccr-48c57e88-pl43xg-choose-separator`).
@@ -429,6 +430,24 @@ release workflow check (#33, by hand). The tables are in the pull requests.
   HTTP 429; a rerun of the failed job is enough (#41).
 
 ## Measured numbers
+
+Interface text in string resources (#41), main against the branch, budgets
+job on the API 34 emulator, 7 alternating rounds, median and range (run
+49541729034):
+
+| Measure | main | #41 |
+| --- | ---: | ---: |
+| Release APK, all ABIs (bytes) | 218,724 | 227,172 |
+| Cold start to rows drawn, weather-stations.csv (ms, median of 9) | 687 | 702 |
+| large-multiline.csv drawn (ms) | 732 (692 to 754) | 754 (726 to 801) |
+| shuffled-1000000.csv drawn (ms) | 675 (568 to 807) | 729 (715 to 816) |
+| PSS after large-multiline.csv (KB) | 26,206 | 26,355 |
+| Janky frames over 10 swipes, share (software GPU) | 36.02% | 36.05% |
+| Sort 1,000,001 rows, text (ms) | 698 | 715 |
+| System switch to dark until rows drawn (ms, one sample) | 27 | 56 |
+
+The dark switch is one sample timed from the host; in #40's first run,
+with the same app code on both sides, it read 94 and 54 ms.
 
 0.4.0 baseline: main against the same app code, release builds, budgets
 job on the API 34 emulator (pixel_6 profile, SwiftShader), 7 alternating
