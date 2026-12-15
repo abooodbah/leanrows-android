@@ -44,8 +44,9 @@ against `main` on the same emulator.
 9. More > Encoding, from desktop 0.8.0: UTF-8 or Windows-1252 for an open
    text file.
 10. Sorting `.xlsx` sheets, from desktop 0.8.0, with the same text and
-    number order as CSV sorting already uses on the phone (see the
-    difference from the desktop below).
+    number order as CSV sorting already uses on the phone. Numeric order
+    uses the stored values, as on the desktop: the owner chose this on
+    2026-12-15.
 11. Simplified Chinese and Japanese, from desktop 0.7.0: `values-zh-rCN`
     (`zh-SG` and `zh-Hans` fall back to it) and `values-ja`, with strings
     taken only from the desktop's tables at the release tags. Strings that
@@ -87,8 +88,8 @@ Desktop releases after 2026-11-18, from the desktop `CHANGELOG.md` and
 | 0.8.0 | More > Encoding: UTF-8 or Windows-1252 | Port (step 9) |
 | 0.8.0 | A UTF-8 byte order mark no longer shows in the first cell; a quote right after it opens the first field; sorting and Find do not see it | Port (step 5) |
 | 0.8.0 | `.xlsx` sheets sort like CSV files, text or numeric, with Restore source order and Cancel sort; the sort reads the sheet once and keeps the shown text in temporary files | Port (step 10). The app already writes the sheet as CSV into its cache, so a sheet sorts as that CSV file does, and a sorted sheet scrolls without reading the workbook again |
-| 0.8.0 | `.xlsx` numeric order uses the stored number of numeric cells, so dates and times sort in time order among the numbers | Differs, because 0.4.0 keeps the phone's CSV order for sheets: numeric order uses the shown text. A date or time is text there, so it comes after the numbers, in text order. Shown as `YYYY-MM-DD`, `YYYY-MM-DD HH:MM:SS` or `HH:MM:SS`, that is still time order among cells of one kind |
-| 0.8.0 | `.xlsx` sort keys are cut at 1 KiB per cell and 4 KiB per row | Differs: the phone compares the whole cell, as its CSV sort does |
+| 0.8.0 | `.xlsx` numeric order uses the stored number of numeric cells, so dates and times sort in time order among the numbers | Port (step 10), as the owner decided: numbers by their stored value and dates, times and date-times by their stored serial, so they sort among the numbers in time order; booleans, errors and other text follow the numbers, and empty cells come last. The comparison is the phone's CSV numeric order. A numeric sort reads the sheet once more for the stored values, into a temporary file in the sort folder |
+| 0.8.0 | `.xlsx` sort keys are cut at 1 KiB per cell and 4 KiB per row | Differs: the phone compares the whole cell, as its CSV sort does, in text and numeric order. Text order also differs for serials 0 and 60, which the phone shows as 1899-12-31 and 1900-03-01 (the desktop shows 1900-01-00 and 1900-02-29) |
 | 0.9.0 | Linux and macOS previews | Skipped: they are desktop packages |
 | 0.9.0 | Alt+Page Down and Alt+Page Up open the next and previous sheet | Not needed: keyboard shortcuts. The Sheet button lists the sheets |
 | 0.9.0 | Each package carries `THIRD_PARTY_NOTICES.md` for its Rust crates | Not ported: the APK has no Rust crates. Its one library, AndroidX RecyclerView with what it brings, is under the Apache 2.0 licence; whether the APK should carry a notices file is left to the maintainer (Known gaps) |
@@ -335,11 +336,9 @@ and the README, site and screenshots (#38):
 
 ## Remaining
 
-- Steps 9 to 13 of the 0.4.0 plan, in order. For step 10 the numeric
-  order of a sheet waits for the owner: the shown text, as the phone's CSV
-  sort uses it (the plan above), or the stored number, as desktop 0.8.0
-  sorts dates and times by their serial. Text order, Restore source order
-  and Cancel sort do not depend on it and come first.
+- Steps 9 to 13 of the 0.4.0 plan, in order. For step 10 the owner chose
+  the desktop's keys for numeric order: stored numbers, and dates and times
+  by their serial.
 - After the release and before the README and site: the manual CI
   measurement with base `v0.3.0` against `v0.4.0` on one runner (cold
   start, APK and bundle size, PSS after the large file, jank), recorded
@@ -411,8 +410,7 @@ release workflow check (#33, by hand). The tables are in the pull requests.
   first.
 - The emulator has no GPU, so start time and jank from CI are not the
   budget check.
-- Sorting does not work on .xlsx sheets yet, as on the desktop; the app says
-  so. A number with an exponent past about 9.2e18, such as 1e99999999999999999999,
+- A number with an exponent past about 9.2e18, such as 1e99999999999999999999,
   makes a numeric sort stop with a message, as on the desktop.
 - Peak PSS while sorting a million rows is about 32 MB over the file's own
   (the runtime grows its heap for the 8 MiB of sort buffers); it falls back
