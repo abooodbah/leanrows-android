@@ -230,7 +230,18 @@ Zoom did not exist before 0.2.0; it is measured with the settings sheet.
   bytes, the new string resources (run 49541729034, numbers below).
 - The app's version in the settings sheet (#43): the sheet ends with
   "LeanRows" and the installed `versionName`, read from the package
-  manager, as the desktop's settings show it. No update check.
+  manager, as the desktop's settings show it. No update check. Nothing
+  runs at start for it; the APK grew by 268 bytes (run 49545065594,
+  numbers below).
+- A byte order mark at byte 0 is not data (#42), as in desktop 0.8.0: the
+  table's scan, row reads, the sort's key reader and Find start after a
+  UTF-8 mark, so it no longer shows in the first cell and a quote right
+  after it opens the first field. Part of a mark, or a mark later in the
+  file, stays data. The file's first three bytes are read once, and the
+  per-byte loops are the same as before. With the check inside the record
+  scanner, Find next with no match was 15 to 25% slower in three CI runs
+  (49539286192, 49549737027, 49554532100), and in the first run, with the
+  check inside the per-byte loop, indexing took 201 ms against 116 ms.
 
 0.3.0, released 2026-11-18 (tag v0.3.0, GitHub release with the APK, the
 bundle and their `.sha256` files); after it, the Play description (#37)
@@ -329,7 +340,6 @@ and the README, site and screenshots (#38):
 
 ## In progress
 
-- Step 5, the byte order mark (#42).
 - Step 6, separators (branch `ccr-48c57e88-pl43xg-separators`).
 - Step 7, More > Separator (branch `ccr-48c57e88-pl43xg-choose-separator`).
 - Step 8, Windows-1252 text (branch `ccr-48c57e88-pl43xg-windows-1252`).
@@ -430,6 +440,22 @@ release workflow check (#33, by hand). The tables are in the pull requests.
   HTTP 429; a rerun of the failed job is enough (#41).
 
 ## Measured numbers
+
+The app's version (#43), main against the branch, budgets job on the API
+34 emulator, 7 alternating rounds, median and range (run 49545065594).
+This runner was slower than #41's on both sides:
+
+| Measure | main | #43 |
+| --- | ---: | ---: |
+| Release APK, all ABIs (bytes) | 227,100 | 227,368 |
+| Cold start to first frame, weather-stations.csv (ms, median of 9) | 681 | 705 |
+| Cold start to rows drawn, weather-stations.csv (ms, median of 9) | 886 | 905 |
+| large-multiline.csv drawn (ms) | 1,001 (916 to 1,095) | 967 (908 to 1,065) |
+| shuffled-1000000.csv drawn (ms) | 949 (839 to 1,070) | 973 (909 to 1,112) |
+| PSS after large-multiline.csv (KB) | 26,022 | 26,214 |
+| Janky frames over 10 swipes, share (software GPU) | 64.17% | 62.89% |
+| Sort 1,000,001 rows, text (ms) | 858 | 843 |
+| System switch to dark until rows drawn (ms, one sample) | 42 | 42 |
 
 Interface text in string resources (#41), main against the branch, budgets
 job on the API 34 emulator, 7 alternating rounds, median and range (run

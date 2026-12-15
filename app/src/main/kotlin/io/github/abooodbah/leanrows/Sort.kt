@@ -121,7 +121,9 @@ class Sorter(
         val runs = ArrayList<Run>()
         var file: Scratch? = null
         var total = 0L
-        val reader = KeyReader(format, request) { entry, length ->
+        // A byte order mark at byte 0 is not part of the first key, as in Table.
+        val start = startAfterMark(source)
+        val reader = KeyReader(format, request, start) { entry, length ->
             if (!buffer.add(entry, length)) {
                 val out = file ?: scratch("runs").also { file = it }
                 runs += buffer.writeTo(out, compare)
@@ -131,7 +133,7 @@ class Sorter(
             if (total > Int.MAX_VALUE) throw SortException("This file has too many rows to sort.")
         }
         val chunk = ByteArray(Table.CHUNK)
-        var position = 0L
+        var position = start
         while (true) {
             if (cancelled()) throw SortCancelled()
             val read = source.read(position, chunk, 0, chunk.size)
@@ -486,11 +488,14 @@ internal object Entry {
  * Walks the file once, finds every record as [RecordScanner] does and the
  * sort field in it, as the desktop's Locator does, and hands each row's
  * entry to [emit] (the array is reused). Quotes are taken off a quoted
- * field and doubled quotes become one, as the desktop compares them.
+ * field and doubled quotes become one, as the desktop compares them. The
+ * walk starts at [start]: after a byte order mark at byte 0, which is not
+ * part of the first key (see [startAfterMark]).
  */
 internal class KeyReader(
     format: Format,
     request: SortRequest,
+    start: Long,
     private val emit: (ByteArray, Int) -> Unit,
 ) {
     private enum class State { FIELD_START, UNQUOTED, QUOTED, QUOTE_CLOSED }
@@ -500,12 +505,12 @@ internal class KeyReader(
     private val numeric = request.mode == SortMode.NUMERIC
 
     private var state = State.FIELD_START
-    private var offset = 0L
+    private var offset = start
     private var pendingCrEnd = -1L
-    private var recordStart = 0L
+    private var recordStart = start
     private var row = 0
     private var column = 0
-    private var fieldStart = 0L
+    private var fieldStart = start
     private var keyEnd = -1L
     private var quoted = false
 

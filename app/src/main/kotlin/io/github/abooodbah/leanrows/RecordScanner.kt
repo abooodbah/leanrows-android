@@ -101,3 +101,24 @@ class RecordScanner(private val format: Format, startOffset: Long = 0) {
         const val LF: Byte = '\n'.code.toByte()
     }
 }
+
+/** The UTF-8 byte order mark. At byte 0 of a file it is not data. */
+val UTF8_BOM = byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte())
+
+/**
+ * Where the data of [source] starts: after a whole UTF-8 byte order mark at
+ * byte 0, as on the desktop since 0.8.0, or at byte 0. Part of a mark, or a
+ * mark later in the file, is data. Every walk from the start of the file
+ * begins here, so a quote right after the mark opens the first field and the
+ * per-byte loops stay as they were.
+ */
+fun startAfterMark(source: ByteSource): Long {
+    val first = ByteArray(UTF8_BOM.size)
+    var filled = 0
+    while (filled < first.size) {
+        val read = source.read(filled.toLong(), first, filled, first.size - filled)
+        if (read <= 0) return 0
+        filled += read
+    }
+    return if (first.contentEquals(UTF8_BOM)) UTF8_BOM.size.toLong() else 0
+}

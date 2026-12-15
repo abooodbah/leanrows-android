@@ -1,0 +1,58 @@
+[
+  {
+    "name": "The start is always byte 0",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/RecordScanner.kt",
+    "old": "    return if (first.contentEquals(UTF8_BOM)) UTF8_BOM.size.toLong() else 0",
+    "new": "    return 0"
+  },
+  {
+    "name": "Part of a mark counts as a mark",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/RecordScanner.kt",
+    "old": "    return if (first.contentEquals(UTF8_BOM)) UTF8_BOM.size.toLong() else 0",
+    "new": "    return if (first[0] == UTF8_BOM[0]) UTF8_BOM.size.toLong() else 0"
+  },
+  {
+    "name": "A short read ends the check",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/RecordScanner.kt",
+    "old": "        if (read <= 0) return 0",
+    "new": "        if (read < first.size) return 0"
+  },
+  {
+    "name": "The scan starts at byte 0",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Table.kt",
+    "old": "        val start = dataStart\n",
+    "new": "        val start = 0L\n"
+  },
+  {
+    "name": "Rows read before the scan start at byte 0",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Table.kt",
+    "old": "        val start = maxOf(checkpointOffset, dataStart)",
+    "new": "        val start = checkpointOffset"
+  },
+  {
+    "name": "Find before the scan searches the mark",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Finder.kt",
+    "old": "        val start = maxOf(checkpointOffset, table.dataStart)",
+    "new": "        val start = checkpointOffset"
+  },
+  {
+    "name": "The sort keeps the mark in the first key",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Sort.kt",
+    "old": "        val start = startAfterMark(source)",
+    "new": "        val start = 0L"
+  },
+  {
+    "name": "The sort reads the first row from the mark",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Sort.kt",
+    "old": "    private var recordStart = start",
+    "new": "    private var recordStart = 0L"
+  }
+]

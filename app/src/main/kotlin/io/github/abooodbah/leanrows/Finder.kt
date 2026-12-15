@@ -112,13 +112,15 @@ class Finder(private val table: Table) {
         onMatch: (Long) -> Boolean,
     ) {
         val (checkpointRow, checkpointOffset) = table.index.nearest(from)
-        val scanner = RecordScanner(table.format, checkpointOffset)
+        // Row 0 starts after a byte order mark, which is not searched.
+        val start = maxOf(checkpointOffset, table.dataStart)
+        val scanner = RecordScanner(table.format, start)
         val buffer = buffers.chunk
         val ends = buffers.ends
         val collect = buffers.collect
         val failure = failureTable(needle)
         var matched = 0
-        var position = checkpointOffset
+        var position = start
         var rowsBefore = checkpointRow // records that ended before this chunk
         var lastReported = -1L
         while (true) {

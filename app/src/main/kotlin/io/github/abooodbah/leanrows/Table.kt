@@ -49,6 +49,9 @@ class Table(val source: ByteSource, val format: Format) {
     @Volatile var rowCount = 0L
         private set
 
+    /** Where row 0 starts: after a byte order mark at byte 0, which is not data. Read once. */
+    val dataStart: Long by lazy { startAfterMark(source) }
+
     /** Bytes the scan has read so far. */
     @Volatile var scannedBytes = 0L
         private set
@@ -60,8 +63,9 @@ class Table(val source: ByteSource, val format: Format) {
      */
     fun scan(cancelled: () -> Boolean = { false }, progress: (Long) -> Unit = {}): Boolean {
         val buffer = ByteArray(CHUNK)
-        val scanner = RecordScanner(format)
-        var position = 0L
+        val start = dataStart
+        val scanner = RecordScanner(format, start)
+        var position = start
         var row = 0L
         val observe: (Long, Long) -> Boolean = { start, _ ->
             index.observe(row, start)
@@ -90,9 +94,11 @@ class Table(val source: ByteSource, val format: Format) {
         if (count <= 0) return emptyList()
         val (checkpointRow, checkpointOffset) = index.nearest(first)
         val spans = ArrayList<LongArray>(count)
-        val scanner = RecordScanner(format, checkpointOffset)
+        // Before the scan has a checkpoint, row 0 starts after a byte order mark.
+        val start = maxOf(checkpointOffset, dataStart)
+        val scanner = RecordScanner(format, start)
         val buffer = ByteArray(CHUNK)
-        var position = checkpointOffset
+        var position = start
         var row = checkpointRow
         val last = first + count
         val collect: (Long, Long) -> Boolean = { start, end ->
