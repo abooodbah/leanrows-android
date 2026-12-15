@@ -109,6 +109,16 @@ class ThemeTest {
         val titleSize = viewer.onActivity { it.findViewById<TextView>(R.id.title).textSize }
         viewer.onActivity { it.findViewById<View>(R.id.settings).performClick() }
         viewer.waitFor("the settings sheet") { it.settingsForTest?.isShowing == true }
+        val choices = viewer.onActivity { activity ->
+            listOf(R.id.theme_system, R.id.theme_light, R.id.theme_dark, R.id.theme_dim, R.id.theme_dusk)
+                .map { activity.settingsForTest!!.findViewById<RadioButton>(it).text.toString() }
+        }
+        assertEquals(listOf("System", "Light", "Dark", "Dim", "Dusk"), choices)
+        assertEquals(
+            "Column titles. Tap a title to sort by it, tap it again to reverse, tap Row for the file's order. " +
+                "Long-press a title for text or numeric order and to hide the column.",
+            viewer.onActivity { it.findViewById<View>(R.id.header).contentDescription },
+        )
         viewer.onActivity { it.settingsForTest!!.findViewById<RadioButton>(R.id.theme_dusk).performClick() }
         viewer.waitFor("Dusk") { it.themeForTest == Theme.DUSK }
         viewer.assertShows(Palette.DUSK)
