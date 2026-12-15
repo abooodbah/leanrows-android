@@ -215,7 +215,13 @@ Zoom did not exist before 0.2.0; it is measured with the settings sheet.
 
 0.4.0 so far:
 
-- Nothing merged yet; the plan is the first pull request.
+- The plan above (#39).
+- Budgets (#40): `scripts/measure.sh` opens large-multiline.csv,
+  shuffled-1000000.csv and giant-record.csv in 7 alternating rounds,
+  main then the branch, and reports the median and the range of the open
+  time, the indexing time, the PSS and the frames over 10 swipes. In its
+  own run, with the same app code on both sides, the medians differed by
+  up to 8% (run 49531694107, numbers below).
 
 0.3.0, released 2026-11-18 (tag v0.3.0, GitHub release with the APK, the
 bundle and their `.sha256` files); after it, the Play description (#37)
@@ -314,11 +320,19 @@ and the README, site and screenshots (#38):
 
 ## In progress
 
-- Step 1 of the 0.4.0 plan: this plan.
+- Step 3, interface text in string resources (#41).
+- Step 4, the app's version in the settings sheet (branch
+  `ccr-48c57e88-pl43xg-version`, on top of #41).
+- Step 5, the byte order mark (#42).
+- Step 6, separators (branch `ccr-48c57e88-pl43xg-separators`).
 
 ## Remaining
 
-- Steps 2 to 13 of the 0.4.0 plan.
+- Steps 7 to 13 of the 0.4.0 plan, in this order: 10 (sorting `.xlsx`
+  sheets) and 11 (Chinese, Japanese and the Language choice) first, as the
+  owner asked for them, then 7, 8 and 9 (More > Separator, Windows-1252,
+  More > Encoding), then 12 and 13. Their Chinese and Japanese strings are
+  in the desktop's 0.8.0 tables, so they can follow the language step.
 - The phone test below, on real hardware, now with hiding columns and Copy
   row.
 - Strip the footer line the session's GitHub proxy added to the bodies of
@@ -397,8 +411,28 @@ release workflow check (#33, by hand). The tables are in the pull requests.
 - The store screenshots in `store/` still show the 0.1 toolbar.
 - The allocation count over the swipes in the budgets job is not reliable
   yet (4,600 objects in some runs, 5 in others).
+- `CopyRowTest.aRowFarDownAHundredThousandRowsIsCopiedAfterScrollingAndRotating`
+  sometimes times out on the API 34 emulator waiting for row 100,001 to
+  reach the screen (#39); a rerun of the job passed.
+- CI jobs sometimes fail before building because Maven Central answers
+  HTTP 429; a rerun of the failed job is enough (#41).
 
 ## Measured numbers
+
+0.4.0 baseline: main against the same app code, release builds, budgets
+job on the API 34 emulator (pixel_6 profile, SwiftShader), 7 alternating
+rounds per large file, median and range (run 49531694107, #40):
+
+| Measure | main | same code |
+| --- | ---: | ---: |
+| large-multiline.csv (100,001 rows) drawn (ms) | 967 (790 to 1,049) | 924 (861 to 1,005) |
+| Indexing large-multiline.csv (ms) | 180 (136 to 266) | 175 (117 to 216) |
+| PSS after large-multiline.csv (KB) | 26,129 | 25,772 |
+| shuffled-1000000.csv (1,000,001 rows) drawn (ms) | 986 (884 to 1,087) | 919 (827 to 1,042) |
+| Indexing shuffled-1000000.csv (ms) | 312 (242 to 359) | 336 (261 to 402) |
+| giant-record.csv (64 MiB in one record) drawn (ms) | 1,226 (1,137 to 1,309) | 1,280 (1,168 to 1,423) |
+| Janky frames over 10 swipes (software GPU) | 154 (147 to 180) | 149 (134 to 176) |
+| Sort 1,000,001 rows, text (ms) | 850 | 840 |
 
 0.3.0 against 0.2.0, release builds, budgets job on the API 34 emulator,
 with `base` = `v0.2.0` (CI run 44387335223):
