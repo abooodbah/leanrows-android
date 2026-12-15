@@ -18,6 +18,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -54,6 +55,25 @@ class LanguageTest {
     }
 
     private val english by lazy { resourcesFor("en") }
+
+    /** The phone's own first language, as Android gives it to the app. */
+    private val phoneLanguage: String get() = Resources.getSystem().configuration.locales[0].toLanguageTag()
+
+    /** The app's text in the phone's own language, as the System choice shows it. */
+    private val phoneWords: Resources get() = resourcesFor(phoneLanguage)
+
+    /**
+     * CI runs the System tests again on emulators set to zh-CN, ja-JP and
+     * zh-SG, and names the language in the `phoneLanguage` argument. This
+     * checks that the emulator really is in it, so those runs test what
+     * they claim. Without the argument there is nothing to check.
+     */
+    @Test
+    fun thePhoneIsInTheLanguageTheRunAskedFor() {
+        val asked = InstrumentationRegistry.getArguments().getString("phoneLanguage")
+        assumeTrue("no phoneLanguage argument", asked != null)
+        assertEquals(asked, phoneLanguage)
+    }
 
     /**
      * Which table Android reads for each phone language. `zh-SG`, `zh-Hans`
@@ -219,6 +239,12 @@ class LanguageTest {
     }
 
     /** Settings saved by 0.3.0 have a theme and a zoom and no language: the app follows the phone. */
+    /**
+     * Settings saved by 0.3.0 have a theme and a zoom but no language, and
+     * a name the app does not know is read as System: the app follows the
+     * phone. On an English phone nothing changes; on a Chinese or Japanese
+     * phone (the CI runs above) the app is in that language.
+     */
     @Test
     fun settingsFromBeforeTheLanguageChoiceFollowThePhone() {
         for (saved in listOf(null, "zh-TW", "fr")) {
@@ -230,9 +256,9 @@ class LanguageTest {
                 assertEquals("$saved", LanguageChoice.SYSTEM, viewer.onActivity { it.languageForTest })
                 assertEquals(Theme.DIM, viewer.onActivity { it.themeForTest })
                 assertEquals(1.1, viewer.onActivity { it.zoomForTest }, 0.001)
-                assertEquals("Find", viewer.buttonText(R.id.find))
-                assertEquals("Column 1", viewer.titles()[0])
-                // An English phone: the activity keeps the resources Android picked.
+                assertEquals(phoneWords.getString(R.string.find), viewer.buttonText(R.id.find))
+                assertEquals(phoneWords.getString(R.string.data_column, "1"), viewer.titles()[0])
+                // System: the activity keeps the resources Android picked for the phone.
                 assertTrue(viewer.onActivity { it.wordsForTest === it.resources })
             }
         }
@@ -454,6 +480,10 @@ class LanguageTest {
 
     @Test
     fun chineseFitsIn320Dp() = fitsIn320Dp(LanguageChoice.CHINESE_SIMPLIFIED)
+
+    /** System at 320 dp: English here, and the phone's own language in the CI runs above. */
+    @Test
+    fun thePhonesOwnLanguageFitsIn320Dp() = fitsIn320Dp(LanguageChoice.SYSTEM)
 
     @Test
     fun japaneseFitsIn320Dp() = fitsIn320Dp(LanguageChoice.JAPANESE)
