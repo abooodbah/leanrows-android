@@ -20,14 +20,32 @@ if [ "$(current)" = "$want" ]; then
   echo "The emulator is in $want."
   exit 0
 fi
+# Right after adbd restarts as root, adb commands can fail for a moment;
+# each step is tried again for up to 30 seconds.
+again() {
+  local attempt
+  for attempt in $(seq 1 15); do
+    if "$@"; then return 0; fi
+    echo "Trying again: $*"
+    sleep 2
+  done
+  "$@"
+}
+as_root() { [ "$(adb shell id -u 2>/dev/null | tr -d '\r')" = 0 ]; }
+
 echo "The emulator is in '$(current)'; setting $want as root."
-adb root >/dev/null
+adb root || true
 sleep 3
-adb wait-for-device
-adb shell setprop persist.sys.locale "$want"
-adb shell stop
-adb shell setprop sys.boot_completed 0
-adb shell start
+again adb wait-for-device
+if ! again as_root; then
+  echo "::error::adb root did not take."
+  exit 1
+fi
+again adb shell setprop persist.sys.locale "$want"
+again adb shell stop
+# Android sets this again when it has started.
+adb shell setprop sys.boot_completed 0 || true
+again adb shell start
 for _ in $(seq 1 150); do
   if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; then break; fi
   sleep 2
