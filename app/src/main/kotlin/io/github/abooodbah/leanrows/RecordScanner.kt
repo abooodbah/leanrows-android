@@ -35,23 +35,24 @@ class RecordScanner(private val format: Format, private val startOffset: Long = 
         val delimiter = format.delimiter
         var index = start
         val end = start + length
-        while (index < end) {
-            val byte = chunk[index]
-            if (mark >= 0) {
-                if (byte == UTF8_BOM[mark]) {
-                    mark++
-                    offset++
-                    index++
-                    if (mark == UTF8_BOM.size) {
-                        mark = MARK_SKIPPED
-                        recordStart = offset
-                    }
-                    continue
-                }
+        // Before the first record, outside the loop below, which runs for every byte.
+        while (mark >= 0 && index < end) {
+            if (chunk[index] != UTF8_BOM[mark]) {
                 // Part of a mark is data: those bytes start an unquoted field.
                 if (mark > 0 && delimiter != null) state = State.UNQUOTED
                 mark = MARK_DONE
+                break
             }
+            mark++
+            offset++
+            index++
+            if (mark == UTF8_BOM.size) {
+                mark = MARK_SKIPPED
+                recordStart = offset
+            }
+        }
+        while (index < end) {
+            val byte = chunk[index]
             if (pendingCrEnd >= 0) {
                 val recordEnd = pendingCrEnd
                 pendingCrEnd = -1
