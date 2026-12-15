@@ -71,6 +71,23 @@ class EncodingTest {
         assertEquals(utf8, whole("\u00FF\u00FEa\u0000\u00E9\u0000"))
         assertEquals(utf8, whole("\u00FE\u00FF\u0000a\u0000\u00E9"))
         assertEquals(utf8, whole("caf\u00E9\u0000\n"))
+        // Not one of the desktop's cases; its code gives the same answer.
+        // UTF-16 text with a byte order mark and no NUL byte, here the two
+        // characters for Japan, keeps UTF-8 too.
+        assertEquals(utf8, whole("\u00FF\u00FE\u00E5e,g"))
+    }
+
+    /**
+     * Not one of the desktop's cases; its code gives the same answers. An
+     * overlong form and a UTF-16 surrogate written as UTF-8 are not UTF-8
+     * characters, so they do not keep a file UTF-8.
+     */
+    @Test fun sequencesThatAreNotCharactersDoNotKeepUtf8() {
+        assertEquals(cp1252, whole("\u00E0\u0080\u0080"))
+        assertEquals(cp1252, whole("\u00ED\u00A0\u0080"))
+        assertEquals(cp1252, whole("\u00F0\u0080\u0080\u0080"))
+        assertEquals(cp1252, whole("\u00F4\u0090\u0080\u0080"))
+        assertEquals(utf8, whole("\u00E0\u00A0\u0080"))
     }
 
     @Test fun windows1252DecodesEveryByte() {

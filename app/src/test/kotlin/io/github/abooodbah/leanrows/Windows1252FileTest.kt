@@ -98,6 +98,8 @@ class Windows1252FileTest {
         // One inside them is.
         val early = line + ByteArray(SEPARATOR_SAMPLE_BYTES) { 'a'.code.toByte() }
         assertEquals(cp1252, decide("test.log", early).format.encoding)
+        // A small file is its own sample, so a UTF-8 sequence cut by its end is not text.
+        assertEquals(cp1252, decide("cut.log", bytes("plain\n\u00C3")).format.encoding)
         // A separator chosen later keeps the encoding.
         assertEquals(cp1252, Format.CSV.withEncoding(cp1252).withSeparator(Separator.PIPE).encoding)
     }
@@ -131,6 +133,10 @@ class Windows1252FileTest {
         val format = Format.CSV.withEncoding(cp1252)
         assertEquals(listOf<Long>(2, 4, 1, 3, 0), sorted(input, format))
         assertEquals(listOf<Long>(0, 3, 1, 4, 2), sorted(input, format, descending = true))
+        // Not one of the desktop's cases: the euro sign (U+20AC) and the low
+        // quote (0x82, U+201A) share their first UTF-8 byte, so the whole
+        // character decides.
+        assertEquals(listOf<Long>(1, 0), sorted(bytes("\u0080\n\u0082\n"), format))
     }
 
     /**
@@ -144,6 +150,10 @@ class Windows1252FileTest {
         val long = StringBuilder()
         for (last in listOf('\u0080', '\u00C9', 'z')) long.append("a".repeat(Sorter.KEY_BYTES + 40)).append(last).append('\n')
         assertEquals(listOf<Long>(2, 1, 0), sorted(bytes(long.toString()), format))
+        // Not one of the desktop's cases: a long key ending in the low quote
+        // (U+201A) comes before one ending in the euro sign (U+20AC).
+        long.append("a".repeat(Sorter.KEY_BYTES + 40)).append('\u0082').append('\n')
+        assertEquals(listOf<Long>(2, 1, 3, 0), sorted(bytes(long.toString()), format))
         // UTF-8 keys keep byte order, which is their character order.
         assertEquals(listOf<Long>(2, 1, 0), sorted("\u20AC\n\u00C9\nz\n".toByteArray(Charsets.UTF_8), Format.CSV))
     }
