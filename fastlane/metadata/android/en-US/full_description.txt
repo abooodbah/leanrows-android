@@ -7,15 +7,18 @@ Open a file from your file manager, from an email attachment or from your browse
 What it does:
 - Rows appear while the rest of the file is still being counted
 - Find text anywhere in the file, with an option to match case
-- Sort the whole file by any column, as text or as numbers; tap again to reverse, tap Row for the file's own order
+- Sort the whole file or Excel sheet by any column, as text or as numbers; tap again to reverse, tap Row for the file's own order
 - Go to a row by number
 - Tap a cell to see all of it and copy it, or copy the whole row
 - Hide columns you do not need: long-press a column title, or use the More menu. Show all columns brings them back. Nothing is saved and the file is not changed
 - Drag sideways to see more columns; the row numbers stay in place
 - A fast scroller for long files
 - Quoted fields with commas and line breaks, as in spreadsheet exports
+- CSV files separated by commas, semicolons, tabs or pipes: the separator is detected, and the More menu reads the file with another one
+- Text in UTF-8 or Windows-1252, detected for each file; the More menu switches between them
 - Excel workbooks: one sheet at a time, with a Sheet button for the others
 - Five themes: System, Light, Dark, Dim and Dusk, and a zoom for the table
+- In English, Simplified Chinese or Japanese: it follows the phone, or choose a language in the settings
 - Keeps your place when you rotate the phone
 
 Privacy:
@@ -25,7 +28,7 @@ Limits:
 - Excel shows what the file stores: formulas are not calculated, and numbers keep their stored value, so 12.5% shows as 0.125. Dates and times are shown as 2026-01-01 and 06:30:00. Older .xls files and .xlsm and .xlsb files are not supported.
 - Columns are named Column 1, Column 2 and so on (A, B, C for Excel); the first row is shown as a row, not used as headers.
 - A row shows at most 64 columns and the first 4 KB of the row, and a cell shows at most 1,024 characters, as in the desktop version.
-- Text must be UTF-8. Other bytes are shown as \xNN.
+- Text must be UTF-8 or Windows-1252. Bytes that are not text in the file's encoding are shown as \xNN.
 - Some apps share a file only as a stream. LeanRows then copies it into its own storage first, which needs free space the size of the file. An Excel sheet is also written out as rows first, which needs free space as well.
 
 LeanRows works the same way as the desktop version of LeanRows for Windows, with the same rules for splitting rows and fields.
