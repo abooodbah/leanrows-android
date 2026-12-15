@@ -286,8 +286,11 @@ class LanguageTest {
                         val fileName = view.id == R.id.title && shown != view.resources.getString(R.string.app_name)
                         val minimum = minOf(view.paint.measureText(shown), 64 * view.resources.displayMetrics.density)
                         if (fileName && innerWidth + 1 < minimum) problems += "$what: $innerWidth px for a file name"
+                        // A single-line layout reports the whole text's width even when it draws
+                        // the shortened text, so a file name is only checked for its room above.
                         for (line in 0 until layout.lineCount) {
-                            if (layout.getEllipsisCount(line) > 0 && !fileName) problems += "$what: line ${line + 1} is cut with an ellipsis"
+                            if (fileName) break
+                            if (layout.getEllipsisCount(line) > 0) problems += "$what: line ${line + 1} is cut with an ellipsis"
                             // Without the spaces at the end of a wrapped line, which are not drawn.
                             val width = layout.getLineMax(line)
                             if (width > innerWidth + 1) problems += "$what: line ${line + 1} ${width.roundToInt()} px wide in $innerWidth px"
@@ -392,7 +395,8 @@ class LanguageTest {
             viewer.waitFor("Cancel while sorting") { it.sortingForTest && it.findViewById<View>(R.id.sort_cancel).isLaidOut }
             problems += viewer.cutOnScreen("a sort in progress")
         }
-        assertEquals("${choice.key} at 320 dp", emptyList<String>(), problems)
+        // One problem a line, so the CI summary shows each.
+        assertTrue("${choice.key} at 320 dp, ${problems.size} problems:\n" + problems.joinToString("\n"), problems.isEmpty())
     }
 
     /**
