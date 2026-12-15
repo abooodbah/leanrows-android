@@ -1,44 +1,51 @@
 [
   {
-    "name": "The scanner does not skip a byte order mark",
+    "name": "The start is always byte 0",
     "suite": "jvm",
     "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/RecordScanner.kt",
-    "old": "private var mark = if (startOffset == 0L) 0 else MARK_DONE",
-    "new": "private var mark = MARK_DONE"
+    "old": "    return if (first.contentEquals(UTF8_BOM)) UTF8_BOM.size.toLong() else 0",
+    "new": "    return 0"
   },
   {
-    "name": "The first record starts at the mark",
+    "name": "Part of a mark counts as a mark",
     "suite": "jvm",
     "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/RecordScanner.kt",
-    "old": "                mark = MARK_SKIPPED\n                recordStart = offset",
-    "new": "                mark = MARK_SKIPPED"
+    "old": "    return if (first.contentEquals(UTF8_BOM)) UTF8_BOM.size.toLong() else 0",
+    "new": "    return if (first[0] == UTF8_BOM[0]) UTF8_BOM.size.toLong() else 0"
   },
   {
-    "name": "A quote after part of a mark opens a field",
+    "name": "A short read ends the check",
     "suite": "jvm",
     "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/RecordScanner.kt",
-    "old": "                if (mark > 0 && delimiter != null) state = State.UNQUOTED\n",
-    "new": "\n"
+    "old": "        if (read <= 0) return 0",
+    "new": "        if (read < first.size) return 0"
   },
   {
-    "name": "A scanner resumed after byte 0 skips a mark",
+    "name": "The scan starts at byte 0",
     "suite": "jvm",
-    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/RecordScanner.kt",
-    "old": "private var mark = if (startOffset == 0L) 0 else MARK_DONE",
-    "new": "private var mark = 0"
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Table.kt",
+    "old": "        val start = dataStart\n",
+    "new": "        val start = 0L\n"
   },
   {
-    "name": "Find searches the mark",
+    "name": "Rows read before the scan start at byte 0",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Table.kt",
+    "old": "        val start = maxOf(checkpointOffset, dataStart)",
+    "new": "        val start = checkpointOffset"
+  },
+  {
+    "name": "Find before the scan searches the mark",
     "suite": "jvm",
     "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Finder.kt",
-    "old": "val skip = (scanner.dataStart - position).coerceIn(0L, read.toLong()).toInt()",
-    "new": "val skip = 0"
+    "old": "        val start = maxOf(checkpointOffset, table.dataStart)",
+    "new": "        val start = checkpointOffset"
   },
   {
     "name": "The sort keeps the mark in the first key",
     "suite": "jvm",
     "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Sort.kt",
-    "old": "        val start = if (startsWithMark()) UTF8_BOM.size.toLong() else 0L",
+    "old": "        val start = startAfterMark(source)",
     "new": "        val start = 0L"
   },
   {
@@ -47,12 +54,5 @@
     "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Sort.kt",
     "old": "    private var recordStart = start",
     "new": "    private var recordStart = 0L"
-  },
-  {
-    "name": "The sort skips part of a mark",
-    "suite": "jvm",
-    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Sort.kt",
-    "old": "        return first.contentEquals(UTF8_BOM)",
-    "new": "        return first[0] == UTF8_BOM[0]"
   }
 ]

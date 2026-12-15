@@ -6,25 +6,13 @@ package io.github.abooodbah.leanrows
  * CR or CRLF, except inside a quoted field of a delimited format. Feed chunks
  * in order; [emit] gets each record's start and end offsets (the end excludes
  * the line break) and returns false to stop.
- *
- * A UTF-8 byte order mark at byte 0 is not data, as on the desktop since
- * 0.8.0: a scanner that starts at 0 consumes it before the first record,
- * however the chunks split it, so no record includes it and a quote right
- * after it opens the first field. Part of a mark, or a mark anywhere else, is
- * data.
  */
-class RecordScanner(private val format: Format, private val startOffset: Long = 0) {
+class RecordScanner(private val format: Format, startOffset: Long = 0) {
     private enum class State { FIELD_START, UNQUOTED, QUOTED, QUOTE_CLOSED }
 
     private var state = State.FIELD_START
     private var recordStart = startOffset
     private var pendingCrEnd = -1L
-
-    /** Bytes of a byte order mark matched at byte 0 so far, or [MARK_DONE] or [MARK_SKIPPED]. */
-    private var mark = if (startOffset == 0L) 0 else MARK_DONE
-
-    /** Where the first record starts: after a byte order mark at byte 0, or where the scanner started. */
-    val dataStart: Long get() = if (mark == MARK_SKIPPED) UTF8_BOM.size.toLong() else startOffset
 
     /** The absolute position after every byte consumed so far. */
     var offset = startOffset
@@ -35,22 +23,6 @@ class RecordScanner(private val format: Format, private val startOffset: Long = 
         val delimiter = format.delimiter
         var index = start
         val end = start + length
-        // Before the first record, outside the loop below, which runs for every byte.
-        while (mark >= 0 && index < end) {
-            if (chunk[index] != UTF8_BOM[mark]) {
-                // Part of a mark is data: those bytes start an unquoted field.
-                if (mark > 0 && delimiter != null) state = State.UNQUOTED
-                mark = MARK_DONE
-                break
-            }
-            mark++
-            offset++
-            index++
-            if (mark == UTF8_BOM.size) {
-                mark = MARK_SKIPPED
-                recordStart = offset
-            }
-        }
         while (index < end) {
             val byte = chunk[index]
             if (pendingCrEnd >= 0) {
@@ -127,10 +99,26 @@ class RecordScanner(private val format: Format, private val startOffset: Long = 
     private companion object {
         const val CR: Byte = '\r'.code.toByte()
         const val LF: Byte = '\n'.code.toByte()
-        const val MARK_DONE = -1
-        const val MARK_SKIPPED = -2
     }
 }
 
 /** The UTF-8 byte order mark. At byte 0 of a file it is not data. */
 val UTF8_BOM = byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte())
+
+/**
+ * Where the data of [source] starts: after a whole UTF-8 byte order mark at
+ * byte 0, as on the desktop since 0.8.0, or at byte 0. Part of a mark, or a
+ * mark later in the file, is data. Every walk from the start of the file
+ * begins here, so a quote right after the mark opens the first field and the
+ * per-byte loops stay as they were.
+ */
+fun startAfterMark(source: ByteSource): Long {
+    val first = ByteArray(UTF8_BOM.size)
+    var filled = 0
+    while (filled < first.size) {
+        val read = source.read(filled.toLong(), first, filled, first.size - filled)
+        if (read <= 0) return 0
+        filled += read
+    }
+    return if (first.contentEquals(UTF8_BOM)) UTF8_BOM.size.toLong() else 0
+}
