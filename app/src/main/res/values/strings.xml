@@ -64,6 +64,7 @@
     <!-- Named when a CSV file is not separated by commas: "Separator: semicolon (detected)". -->
     <string name="status_separator_detected">Separator: %1$s (detected)</string>
     <string name="status_separator_line">Separator: %1$s (from the sep= line)</string>
+    <string name="status_separator_chosen">Separator: %1$s (chosen)</string>
     <string name="separator_comma">comma</string>
     <string name="separator_semicolon">semicolon</string>
     <string name="separator_tab">tab</string>
@@ -128,6 +129,13 @@
     <string name="column_hid_sorted">" Rows stay sorted by it."</string>
     <string name="column_showing_all">Showing all %1$s columns.</string>
     <string name="column_all_shown">Every column is shown.</string>
+
+    <!-- More > Separator: the file is read again with the chosen one -->
+    <string name="separator">Separator</string>
+    <string name="separator_menu_comma">Comma (,)</string>
+    <string name="separator_menu_semicolon">Semicolon (;)</string>
+    <string name="separator_menu_tab">Tab</string>
+    <string name="separator_menu_pipe">Pipe (|)</string>
 
     <!-- Themes and zoom -->
     <string name="theme_system">System</string>

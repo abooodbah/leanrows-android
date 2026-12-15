@@ -117,6 +117,9 @@ class MainActivity : Activity() {
     ) {
         /** Set when another sheet of the same workbook replaces this one. */
         var keepWorkbook = false
+
+        /** Set when the same file is read again with another separator. */
+        var keepSource = false
         val scanThread: ExecutorService = Executors.newSingleThreadExecutor()
         val readThread: ExecutorService = Executors.newSingleThreadExecutor()
         val findThread: ExecutorService = Executors.newSingleThreadExecutor()
@@ -172,7 +175,7 @@ class MainActivity : Activity() {
                 sortThread.awaitTermination(5, java.util.concurrent.TimeUnit.SECONDS)
                 try {
                     order?.close()
-                    closeable?.close()
+                    if (!keepSource) closeable?.close()
                 } catch (ignored: Exception) {
                 }
                 try {
@@ -691,6 +694,7 @@ class MainActivity : Activity() {
         return when (origin) {
             SeparatorOrigin.SAMPLE -> say(R.string.status_separator_detected, name)
             SeparatorOrigin.SEP_LINE -> say(R.string.status_separator_line, name)
+            SeparatorOrigin.CHOSEN -> say(R.string.status_separator_chosen, name)
             SeparatorOrigin.KIND, null -> null
         }
     }
@@ -926,6 +930,9 @@ class MainActivity : Activity() {
             val columns = document.state.columns
             popup.menu.add(0, R.id.hide_column, 0, say(R.string.hide_column_choose)).isEnabled = columns.shown.any(columns::canHide)
             popup.menu.add(0, R.id.show_all_columns, 0, say(R.string.show_all_columns)).isEnabled = columns.hiddenCount > 0
+            // Greyed for text lines and Excel sheets, as on the desktop.
+            popup.menu.add(0, R.id.choose_separator, 0, say(R.string.separator)).isEnabled =
+                document.workbook == null && document.table.format.separator != null
         }
         showPopup(popup, document, column = -1)
     }
@@ -960,6 +967,7 @@ class MainActivity : Activity() {
                     R.id.cancel_sort -> cancelSort(document)
                     R.id.hide_column -> if (column >= 0) hideColumn(document, column) else askForColumnToHide(document)
                     R.id.show_all_columns -> showAllColumns(document)
+                    R.id.choose_separator -> askForSeparator(document)
                 }
             }
             true
@@ -967,6 +975,42 @@ class MainActivity : Activity() {
         popup.setOnDismissListener { if (popupForTest === popup) popupForTest = null }
         popup.show()
         popupForTest = popup
+    }
+
+    private fun askForSeparator(document: Document) {
+        val current = document.table.format.separator ?: return
+        val labels = Separator.entries.map {
+            say(
+                when (it) {
+                    Separator.COMMA -> R.string.separator_menu_comma
+                    Separator.SEMICOLON -> R.string.separator_menu_semicolon
+                    Separator.TAB -> R.string.separator_menu_tab
+                    Separator.PIPE -> R.string.separator_menu_pipe
+                },
+            )
+        }.toTypedArray()
+        dialogForTest = AlertDialog.Builder(dialogContext())
+            .setTitle(say(R.string.separator))
+            .setSingleChoiceItems(labels, current.ordinal) { dialog, which ->
+                dialog.dismiss()
+                chooseSeparator(document, Separator.entries[which])
+            }
+            .setNegativeButton(say(R.string.close), null)
+            .show()
+    }
+
+    /**
+     * Reads the open file again with [separator], as the desktop reopens it
+     * in the same tab. The file is not changed. Choosing the separator in
+     * use does nothing.
+     */
+    private fun chooseSeparator(current: Document, separator: Separator) {
+        if (this.document !== current || current.workbook != null) return
+        val format = current.table.format
+        if (format.separator == null || format.separator == separator) return
+        current.keepSource = true
+        val opening = begin()
+        show(current.name, Table(current.table.source, format.withSeparator(separator)), current.closeable, opening, separatorOrigin = SeparatorOrigin.CHOSEN)
     }
 
     private fun askForSortColumn(document: Document) {
