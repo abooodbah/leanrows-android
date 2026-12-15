@@ -61,6 +61,13 @@
     <string name="format_tsv" translatable="false">TSV</string>
     <string name="format_jsonl" translatable="false">JSON Lines</string>
     <string name="format_text">text lines</string>
+    <!-- Named when a CSV file is not separated by commas: "Separator: semicolon (detected)". -->
+    <string name="status_separator_detected">Separator: %1$s (detected)</string>
+    <string name="status_separator_line">Separator: %1$s (from the sep= line)</string>
+    <string name="separator_comma">comma</string>
+    <string name="separator_semicolon">semicolon</string>
+    <string name="separator_tab">tab</string>
+    <string name="separator_pipe">pipe</string>
     <string name="status_sorted_by">sorted by %1$s</string>
     <string name="status_one_hidden">1 column hidden</string>
     <string name="status_many_hidden">%1$s columns hidden</string>

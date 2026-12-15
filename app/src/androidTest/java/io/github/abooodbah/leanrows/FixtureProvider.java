@@ -27,7 +27,8 @@ import java.util.concurrent.ConcurrentHashMap;
  *   <li>SOURCE "desktop" is a file copied from the desktop repository;
  *       "generated" is written by the desktop's fixture script (through its
  *       port, DesktopFixtures); "xlsx" and "xlsx-hostile" are the workbooks
- *       written by tools/xlsx-fixtures/make.py.
+ *       written by tools/xlsx-fixtures/make.py; "sort" and "separator" are
+ *       written here for sorting and separator detection.
  * </ul>
  *
  * <p>Java, not Kotlin: Android starts this provider in the test package's own
@@ -145,6 +146,26 @@ public final class FixtureProvider extends ContentProvider {
         out.write(text.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
     }
 
+    /**
+     * "separator/semicolon-N.csv": a bank export with a header and N rows
+     * "id;Shop id, Main St;-12,cc;EUR", separated by semicolons, with a comma
+     * in the text and a decimal comma in every row.
+     */
+    private static void semicolons(int rows, OutputStream out) throws IOException {
+        StringBuilder text = new StringBuilder(1 << 16);
+        text.append("id;shop;amount;currency\n");
+        for (int row = 0; row < rows; row++) {
+            int cents = row % 100;
+            text.append(row).append(";Shop ").append(row).append(", Main St;-12,")
+                .append(cents < 10 ? "0" : "").append(cents).append(";EUR\n");
+            if (text.length() >= 1 << 16) {
+                out.write(text.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                text.setLength(0);
+            }
+        }
+        out.write(text.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
     /** "written": how many bytes the last pipe for the path arg delivered, or -1 while it runs. */
     @Override
     public Bundle call(String method, String arg, Bundle extras) {
@@ -176,6 +197,15 @@ public final class FixtureProvider extends ContentProvider {
         }
         if ("sort".equals(source) && name.startsWith("shuffled-") && name.endsWith(".csv")) {
             shuffled(Integer.parseInt(name.substring(9, name.length() - 4)), out);
+            return;
+        }
+        if ("separator".equals(source) && name.startsWith("semicolon-") && name.endsWith(".csv")) {
+            semicolons(Integer.parseInt(name.substring(10, name.length() - 4)), out);
+            return;
+        }
+        if ("separator".equals(source) && "malformed-semicolon.csv".equals(name)) {
+            // The quote opened in row 3 never closes.
+            out.write("id;note\n1;one\n2;\"open\n3;three\n".getBytes(java.nio.charset.StandardCharsets.UTF_8));
             return;
         }
         String folder;

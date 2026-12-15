@@ -267,6 +267,15 @@ indexed_ms() {
   echo NA
 }
 
+# Microseconds the app took to choose a text file's format, separator and
+# encoding, from its log line, or NA. Builds before separator detection have
+# no such line.
+format_us() {
+  local line
+  line=$(adb logcat -d -s LeanRows:I | grep -o "format [A-Z]* with .* in [0-9]* us" | head -n 1 || true)
+  if [ -n "$line" ]; then awk '{ print $(NF - 1) }' <<<"$line"; else echo NA; fi
+}
+
 sheet_ms() {
   local limit=$1 line
   for _ in $(seq 1 $((limit * 10))); do
@@ -313,7 +322,7 @@ sleep 20
 # the rows are drawn, indexing time and memory. After the first file, ten
 # swipes through it, as a reader would, measured with dumpsys gfxinfo.
 LARGE_ROUNDS=${LARGE_ROUNDS:-7}
-declare -A APP_PSS=() RENDERER_PSS=() TOTAL_PSS=() LARGE_DRAWN=() INDEXED=() JANK=() JANK_SHARE=() FRAMES=() P90=() SCROLL_ALLOCS=() SCROLLED=()
+declare -A APP_PSS=() RENDERER_PSS=() TOTAL_PSS=() LARGE_DRAWN=() INDEXED=() FORMAT_US=() JANK=() JANK_SHARE=() FRAMES=() P90=() SCROLL_ALLOCS=() SCROLLED=()
 for round in $(seq 1 "$LARGE_ROUNDS"); do
   for label in "${LABELS[@]}"; do
     install "$label"
@@ -324,14 +333,16 @@ for round in $(seq 1 "$LARGE_ROUNDS"); do
       drawn=$(fully_drawn 90)
       indexed=NA
       if [ "$MEASURE_INDEXING" = yes ]; then indexed=$(indexed_ms 60); fi
+      format=$(format_us)
       sleep 5
       app=$(pss_of "$PKG")
       renderer=0
       if [ "$WEBVIEW" = yes ]; then renderer=$(renderer_pss); fi
       total=$(plus "${app:-NA}" "$renderer")
-      log "round $round $label ${OPEN_FILES[$index]##*/}: drawn $drawn ms, indexed $indexed ms, app ${app:-NA} KB, renderer $renderer KB in $(renderer_count) process(es), total $total KB"
+      log "round $round $label ${OPEN_FILES[$index]##*/}: drawn $drawn ms, format chosen in $format us, indexed $indexed ms, app ${app:-NA} KB, renderer $renderer KB in $(renderer_count) process(es), total $total KB"
       LARGE_DRAWN["$label|$index"]+="$drawn"$'\n'
       INDEXED["$label|$index"]+="$indexed"$'\n'
+      FORMAT_US["$label|$index"]+="$format"$'\n'
       APP_PSS["$label|$index"]+="${app:-NA}"$'\n'
       RENDERER_PSS["$label|$index"]+="$renderer"$'\n'
       TOTAL_PSS["$label|$index"]+="$total"$'\n'
@@ -598,16 +609,20 @@ row() {
   fi
   for index in "${!OPEN_FILES[@]}"; do
     name=${OPEN_NAMES[$index]}
-    large=(); indexed=(); app=(); renderer=(); total=()
+    large=(); indexed=(); format=(); app=(); renderer=(); total=()
     for label in "${LABELS[@]}"; do
       large+=("$(spread <<<"${LARGE_DRAWN[$label|$index]:-}")")
       indexed+=("$(spread <<<"${INDEXED[$label|$index]:-}")")
+      format+=("$(spread <<<"${FORMAT_US[$label|$index]:-}")")
       app+=("$(spread <<<"${APP_PSS[$label|$index]:-}")")
       renderer+=("$(spread <<<"${RENDERER_PSS[$label|$index]:-}")")
       total+=("$(spread <<<"${TOTAL_PSS[$label|$index]:-}")")
     done
     row "$name drawn after a cold start (ms, median and range of $LARGE_ROUNDS)" "${large[@]}"
-    if [ "$MEASURE_INDEXING" = yes ]; then row "Indexing all rows of $name (ms, median and range of $LARGE_ROUNDS)" "${indexed[@]}"; fi
+    if [ "$MEASURE_INDEXING" = yes ]; then
+      row "Choosing the format of $name, separator detection included (us, median and range of $LARGE_ROUNDS)" "${format[@]}"
+      row "Indexing all rows of $name (ms, median and range of $LARGE_ROUNDS)" "${indexed[@]}"
+    fi
     row "App process PSS after $name (KB, median and range of $LARGE_ROUNDS)" "${app[@]}"
     if [ "$WEBVIEW" = yes ]; then
       row "WebView renderer PSS after $name (KB, median and range of $LARGE_ROUNDS)" "${renderer[@]}"

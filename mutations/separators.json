@@ -1,0 +1,177 @@
+[
+  {
+    "name": "The sep= line is ignored",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Separator.kt",
+    "old": "    comma.sepLine?.let { return SeparatorGuess(it, SeparatorEvidence.SEP_LINE) }\n",
+    "new": ""
+  },
+  {
+    "name": "The sep= line must be in lower case",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Separator.kt",
+    "old": "fun lower(byte: Byte) = if (byte in 'A'.code.toByte()..'Z'.code.toByte()) (byte + 32).toByte() else byte",
+    "new": "fun lower(byte: Byte) = byte"
+  },
+  {
+    "name": "A tie keeps the leader",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Separator.kt",
+    "old": "        } else if (rank == 0) {\n            tied = true",
+    "new": "        } else if (rank == 0) {\n            tied = false"
+  },
+  {
+    "name": "The share of records is not compared",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Separator.kt",
+    "old": "        if (share != 0) return share",
+    "new": "        if (false) return share"
+  },
+  {
+    "name": "Decimal commas do not lose a tie",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Separator.kt",
+    "old": "        if (decimal != 0) return decimal",
+    "new": "        if (false) return decimal"
+  },
+  {
+    "name": "More fields do not win a tie",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Separator.kt",
+    "old": "        if (more != 0) return more",
+    "new": "        if (false) return more"
+  },
+  {
+    "name": "The comma does not win the last tie",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Separator.kt",
+    "old": "        return (separator == Separator.COMMA).compareTo(other.separator == Separator.COMMA)",
+    "new": "        return 0"
+  },
+  {
+    "name": "A separator fits without 90% of the records",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Separator.kt",
+    "old": "fun fits(): Boolean = fields >= 2 && matches.toLong() * 10 >= records.toLong() * 9",
+    "new": "fun fits(): Boolean = fields >= 2"
+  },
+  {
+    "name": "One field fits",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Separator.kt",
+    "old": "fun fits(): Boolean = fields >= 2 &&",
+    "new": "fun fits(): Boolean = fields >= 1 &&"
+  },
+  {
+    "name": "No fallback to the only separator that splits",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Separator.kt",
+    "old": "        candidates.filter { it.splits() }.singleOrNull()?.separator",
+    "new": "        null"
+  },
+  {
+    "name": "A record the sample cuts counts",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Separator.kt",
+    "old": "            if (wholeFile && !stopped) scanner.finish(::accept)",
+    "new": "            if (!stopped) scanner.finish(::accept)"
+  },
+  {
+    "name": "Empty records count",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Separator.kt",
+    "old": "                if (from == to) return true\n",
+    "new": ""
+  },
+  {
+    "name": "More than 256 records count",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Separator.kt",
+    "old": "private const val SAMPLE_RECORDS = 256",
+    "new": "private const val SAMPLE_RECORDS = 4096"
+  },
+  {
+    "name": "Commas between digits are not counted",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Separator.kt",
+    "old": "isDigit(sample[index + 1])) betweenDigits++",
+    "new": "isDigit(sample[index + 1])) betweenDigits += 0"
+  },
+  {
+    "name": "The first field count is taken, not the most common",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Separator.kt",
+    "old": "                    profile.fields = counts[at]",
+    "new": "                    profile.fields = counts[0]"
+  },
+  {
+    "name": "Quotes are not followed when counting fields",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Separator.kt",
+    "old": "                    Format.QUOTE -> QUOTED\n                    delimiter -> FIELD_START\n                    else -> UNQUOTED\n                }\n                UNQUOTED",
+    "new": "                    delimiter -> FIELD_START\n                    else -> UNQUOTED\n                }\n                UNQUOTED"
+  },
+  {
+    "name": "Detection reads a byte order mark as data",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Separator.kt",
+    "old": "UTF8_BOM.indices.all { sample[it] == UTF8_BOM[it] }) UTF8_BOM.size else 0",
+    "new": "UTF8_BOM.indices.all { sample[it] == UTF8_BOM[it] }) 0 else 0"
+  },
+  {
+    "name": "TSV files are detected too",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Format.kt",
+    "old": "                Kind.CSV -> {",
+    "new": "                Kind.CSV, Kind.TSV -> {"
+  },
+  {
+    "name": "A detected separator is not used",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Format.kt",
+    "old": "                    Reading(format.withSeparator(guess.separator), origin)",
+    "new": "                    Reading(format, origin)"
+  },
+  {
+    "name": "The sample is not cut at 64 KiB",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Format.kt",
+    "old": "val length = minOf(source.size, SEPARATOR_SAMPLE_BYTES.toLong()).toInt()",
+    "new": "val length = source.size.toInt()"
+  },
+  {
+    "name": "Every sample is the whole file",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Format.kt",
+    "old": "            return Sample(bytes, length.toLong() == source.size)",
+    "new": "            return Sample(bytes, true)"
+  },
+  {
+    "name": "Opening a file skips detection",
+    "suite": "device",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/MainActivity.kt",
+    "old": "        val reading = Format.decide(name, mimeType, head) { Sample.of(source) }",
+    "new": "        val reading = Reading(Format.infer(name, mimeType, head), null)"
+  },
+  {
+    "name": "The status does not name the separator",
+    "suite": "device",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/MainActivity.kt",
+    "old": "        separatorNote(table.format, document.separatorOrigin)?.let { parts += it }\n",
+    "new": ""
+  },
+  {
+    "name": "The format's own separator is named",
+    "suite": "device",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/MainActivity.kt",
+    "old": "        if (separator == format.kind.separator) return null\n",
+    "new": ""
+  },
+  {
+    "name": "A sep= line is called detected",
+    "suite": "device",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/MainActivity.kt",
+    "old": "            SeparatorOrigin.SEP_LINE -> say(R.string.status_separator_line, name)",
+    "new": "            SeparatorOrigin.SEP_LINE -> say(R.string.status_separator_detected, name)"
+  }
+]
