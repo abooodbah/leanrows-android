@@ -1,0 +1,135 @@
+[
+  {
+    "name": "Traditional Chinese tags show Simplified Chinese",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Languages.kt",
+    "old": "                rest.contains(\"-hant-\") -> ENGLISH\n",
+    "new": "                rest.contains(\"-hant-\") -> CHINESE_SIMPLIFIED\n"
+  },
+  {
+    "name": "Taiwan, Hong Kong and Macau show Simplified Chinese",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Languages.kt",
+    "old": "listOf(\"-tw-\", \"-hk-\", \"-mo-\").any { rest.contains(it) } -> ENGLISH",
+    "new": "listOf(\"-tw-\", \"-hk-\", \"-mo-\").any { rest.contains(it) } -> CHINESE_SIMPLIFIED"
+  },
+  {
+    "name": "Every Chinese tag shows English",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Languages.kt",
+    "old": "                else -> CHINESE_SIMPLIFIED\n",
+    "new": "                else -> ENGLISH\n"
+  },
+  {
+    "name": "Saved names must match in case",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Languages.kt",
+    "old": "it.key.equals(key, ignoreCase = true)",
+    "new": "it.key == key"
+  },
+  {
+    "name": "An unknown saved name picks English",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Languages.kt",
+    "old": "?: SYSTEM\n",
+    "new": "?: ENGLISH\n"
+  },
+  {
+    "name": "A new language keeps the old column titles",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Columns.kt",
+    "old": "            else -> titles.indices.map { names.column(it + 1) }\n",
+    "new": "            else -> titles\n"
+  },
+  {
+    "name": "A longer title does not widen its column",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Columns.kt",
+    "old": "            val wanted = width(titles[index])\n            if (wanted > widths[index]) {\n",
+    "new": "            val wanted = width(titles[index])\n            if (false) {\n"
+  },
+  {
+    "name": "The language is saved under the theme's key",
+    "suite": "device",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Settings.kt",
+    "old": "        private const val LANGUAGE = \"language\"",
+    "new": "        private const val LANGUAGE = \"theme\""
+  },
+  {
+    "name": "The saved language is not read at start",
+    "suite": "device",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/MainActivity.kt",
+    "old": "        chosenLanguage = saved.language\n",
+    "new": ""
+  },
+  {
+    "name": "A chosen language is not saved",
+    "suite": "device",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/MainActivity.kt",
+    "old": "        saved.language = choice\n",
+    "new": ""
+  },
+  {
+    "name": "The layout keeps the phone's language",
+    "suite": "device",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/MainActivity.kt",
+    "old": "        if (words !== resources) label()\n",
+    "new": ""
+  },
+  {
+    "name": "A chosen language reads the phone's table",
+    "suite": "device",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/MainActivity.kt",
+    "old": "        if (resources.getString(R.string.language_tag) == language.tag) return resources\n",
+    "new": "        return resources\n"
+  },
+  {
+    "name": "The column titles keep the old language",
+    "suite": "device",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/MainActivity.kt",
+    "old": "            document.state.columns.rename(names)\n",
+    "new": ""
+  },
+  {
+    "name": "The open settings sheet keeps the old language",
+    "suite": "device",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/MainActivity.kt",
+    "old": "        settingsSheet?.let { labelSheet(it) }\n",
+    "new": ""
+  },
+  {
+    "name": "The status line keeps the old language",
+    "suite": "device",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/MainActivity.kt",
+    "old": "            relayout(document)\n            updateStatus(document)\n        }\n        settingsSheet",
+    "new": "            relayout(document)\n        }\n        settingsSheet"
+  },
+  {
+    "name": "Buttons never give way",
+    "suite": "device",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Bars.kt",
+    "old": "            if (used + need <= room) break\n",
+    "new": "            break\n"
+  },
+  {
+    "name": "A file name gets no room of its own",
+    "suite": "device",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Bars.kt",
+    "old": "else minOf(textWidth, minimum)",
+    "new": "else 0"
+  },
+  {
+    "name": "Match case never moves to a second row",
+    "suite": "device",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Bars.kt",
+    "old": "        twoRows = matchCase.visibility != View.GONE && others + matchCase.measuredWidth + queryNeed > room\n",
+    "new": "        twoRows = false\n"
+  },
+  {
+    "name": "Buttons that gave way are not in More",
+    "suite": "device",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/MainActivity.kt",
+    "old": "            popup.menu.add(0, button.id, 0, say(label))\n",
+    "new": ""
+  }
+]
