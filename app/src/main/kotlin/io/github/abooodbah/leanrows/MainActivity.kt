@@ -114,11 +114,13 @@ class MainActivity : Activity() {
         val sheet: Int = 0,
         /** How the separator of a CSV or TSV file was decided; null for lines and sheets. */
         val separatorOrigin: SeparatorOrigin? = null,
+        /** Whether the encoding was chosen in More > Encoding rather than detected. */
+        val encodingChosen: Boolean = false,
     ) {
         /** Set when another sheet of the same workbook replaces this one. */
         var keepWorkbook = false
 
-        /** Set when the same file is read again with another separator. */
+        /** Set when the same file is read again with another separator or encoding. */
         var keepSource = false
         val scanThread: ExecutorService = Executors.newSingleThreadExecutor()
         val readThread: ExecutorService = Executors.newSingleThreadExecutor()
@@ -531,10 +533,11 @@ class MainActivity : Activity() {
         workbook: Workbook? = null,
         sheet: Int = 0,
         separatorOrigin: SeparatorOrigin? = null,
+        encodingChosen: Boolean = false,
     ) {
         val state = TableState(style, style.columns(table.format.delimiter == null, lettered = workbook != null))
         state.viewportWidth = list.width
-        val document = Document(name, table, closeable, state, opening, workbook, sheet, separatorOrigin)
+        val document = Document(name, table, closeable, state, opening, workbook, sheet, separatorOrigin, encodingChosen)
         findViewById<View>(R.id.sheet).visibility =
             if (workbook != null && workbook.book.sheets.size > 1) View.VISIBLE else View.GONE
         this.document = document
@@ -660,7 +663,9 @@ class MainActivity : Activity() {
         parts += kind
         separatorNote(table.format, document.separatorOrigin)?.let { parts += it }
         // The encoding is named when it is not UTF-8, after the separator, as on the desktop.
-        if (table.format.encoding != TextEncoding.UTF8) parts += say(R.string.status_encoding_detected, table.format.encoding.label)
+        if (table.format.encoding != TextEncoding.UTF8) {
+            parts += say(if (document.encodingChosen) R.string.status_encoding_chosen else R.string.status_encoding_detected, table.format.encoding.label)
+        }
         document.order?.let { parts += say(R.string.status_sorted_by, describe(document, it.request)) }
         when (val hidden = document.state.columns.hiddenCount) {
             0 -> Unit
@@ -941,6 +946,8 @@ class MainActivity : Activity() {
             // Greyed for text lines and Excel sheets, as on the desktop.
             popup.menu.add(0, R.id.choose_separator, 0, say(R.string.separator)).isEnabled =
                 document.workbook == null && document.table.format.separator != null
+            // Greyed for Excel sheets, which are not text files.
+            popup.menu.add(0, R.id.choose_encoding, 0, say(R.string.encoding)).isEnabled = document.workbook == null
         }
         showPopup(popup, document, column = -1)
     }
@@ -976,6 +983,7 @@ class MainActivity : Activity() {
                     R.id.hide_column -> if (column >= 0) hideColumn(document, column) else askForColumnToHide(document)
                     R.id.show_all_columns -> showAllColumns(document)
                     R.id.choose_separator -> askForSeparator(document)
+                    R.id.choose_encoding -> askForEncoding(document)
                 }
             }
             true
@@ -1018,7 +1026,55 @@ class MainActivity : Activity() {
         if (format.separator == null || format.separator == separator) return
         current.keepSource = true
         val opening = begin()
-        show(current.name, Table(current.table.source, format.withSeparator(separator)), current.closeable, opening, separatorOrigin = SeparatorOrigin.CHOSEN)
+        show(
+            current.name,
+            Table(current.table.source, format.withSeparator(separator)),
+            current.closeable,
+            opening,
+            separatorOrigin = SeparatorOrigin.CHOSEN,
+            encodingChosen = current.encodingChosen,
+        )
+    }
+
+    private fun askForEncoding(document: Document) {
+        val current = document.table.format.encoding
+        val labels = TextEncoding.entries.map {
+            say(
+                when (it) {
+                    TextEncoding.UTF8 -> R.string.encoding_menu_utf8
+                    TextEncoding.WINDOWS_1252 -> R.string.encoding_menu_windows_1252
+                },
+            )
+        }.toTypedArray()
+        dialogForTest = AlertDialog.Builder(dialogContext())
+            .setTitle(say(R.string.encoding))
+            .setSingleChoiceItems(labels, current.ordinal) { dialog, which ->
+                dialog.dismiss()
+                chooseEncoding(document, TextEncoding.entries[which])
+            }
+            .setNegativeButton(say(R.string.close), null)
+            .show()
+    }
+
+    /**
+     * Reads the open file again in [encoding], as the desktop reopens it in
+     * the same tab. The file is not changed, and the separator stays.
+     * Choosing the encoding in use does nothing.
+     */
+    private fun chooseEncoding(current: Document, encoding: TextEncoding) {
+        if (this.document !== current || current.workbook != null) return
+        val format = current.table.format
+        if (format.encoding == encoding) return
+        current.keepSource = true
+        val opening = begin()
+        show(
+            current.name,
+            Table(current.table.source, format.withEncoding(encoding)),
+            current.closeable,
+            opening,
+            separatorOrigin = current.separatorOrigin,
+            encodingChosen = true,
+        )
     }
 
     private fun askForSortColumn(document: Document) {

@@ -67,6 +67,7 @@
     <string name="status_separator_chosen">Separator: %1$s (chosen)</string>
     <!-- Named when a text file is not read as UTF-8: "Encoding: Windows-1252 (detected)". -->
     <string name="status_encoding_detected">Encoding: %1$s (detected)</string>
+    <string name="status_encoding_chosen">Encoding: %1$s (chosen)</string>
     <string name="separator_comma">comma</string>
     <string name="separator_semicolon">semicolon</string>
     <string name="separator_tab">tab</string>
@@ -139,6 +140,11 @@
     <string name="separator_menu_semicolon">Semicolon (;)</string>
     <string name="separator_menu_tab">Tab</string>
     <string name="separator_menu_pipe">Pipe (|)</string>
+
+    <!-- More > Encoding: the file is read again in the chosen one -->
+    <string name="encoding">Encoding</string>
+    <string name="encoding_menu_utf8">UTF-8</string>
+    <string name="encoding_menu_windows_1252">Windows-1252 (Western European)</string>
 
     <!-- Themes and zoom -->
     <string name="theme_system">System</string>

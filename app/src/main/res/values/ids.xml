@@ -12,4 +12,5 @@
     <item name="hide_column" type="id" />
     <item name="show_all_columns" type="id" />
     <item name="choose_separator" type="id" />
+    <item name="choose_encoding" type="id" />
 </resources>

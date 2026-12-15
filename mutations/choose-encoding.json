@@ -1,0 +1,58 @@
+[
+  {
+    "name": "The chosen encoding is not used",
+    "suite": "device",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/MainActivity.kt",
+    "old": "Table(current.table.source, format.withEncoding(encoding))",
+    "new": "Table(current.table.source, format)"
+  },
+  {
+    "name": "Choosing the encoding in use reads the file again",
+    "suite": "device",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/MainActivity.kt",
+    "old": "        if (format.encoding == encoding) return\n",
+    "new": "\n"
+  },
+  {
+    "name": "A chosen encoding is called detected",
+    "suite": "device",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/MainActivity.kt",
+    "old": "if (document.encodingChosen) R.string.status_encoding_chosen else",
+    "new": "if (false) R.string.status_encoding_chosen else"
+  },
+  {
+    "name": "Choosing a separator forgets a chosen encoding",
+    "suite": "device",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/MainActivity.kt",
+    "old": "            encodingChosen = current.encodingChosen,",
+    "new": "            encodingChosen = false,"
+  },
+  {
+    "name": "Choosing an encoding forgets how the separator was decided",
+    "suite": "device",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/MainActivity.kt",
+    "old": "            separatorOrigin = current.separatorOrigin,",
+    "new": "            separatorOrigin = null,"
+  },
+  {
+    "name": "Sheets can choose an encoding",
+    "suite": "device",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/MainActivity.kt",
+    "old": "say(R.string.encoding)).isEnabled = document.workbook == null",
+    "new": "say(R.string.encoding)).isEnabled = true"
+  },
+  {
+    "name": "The encoding in use is not checked",
+    "suite": "device",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/MainActivity.kt",
+    "old": ".setSingleChoiceItems(labels, current.ordinal) { dialog, which ->\n                dialog.dismiss()\n                chooseEncoding(",
+    "new": ".setSingleChoiceItems(labels, -1) { dialog, which ->\n                dialog.dismiss()\n                chooseEncoding("
+  },
+  {
+    "name": "The source is closed when the encoding changes",
+    "suite": "device",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/MainActivity.kt",
+    "old": "        current.keepSource = true\n        val opening = begin()\n        show(\n            current.name,\n            Table(current.table.source, format.withEncoding(encoding)),",
+    "new": "        current.keepSource = false\n        val opening = begin()\n        show(\n            current.name,\n            Table(current.table.source, format.withEncoding(encoding)),"
+  }
+]
