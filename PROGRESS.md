@@ -303,6 +303,10 @@ Zoom did not exist before 0.2.0; it is measured with the settings sheet.
 - Version 0.4.0 (#51): version code 6, the changelog entry, the release
   notes in `docs/releases/v0.4.0.md`, the Play "What's new" text, the
   README and the phone test.
+- The Play description for 0.4.0 (#52), in English only: sorting Excel
+  sheets, the separators, Windows-1252 text and the three interface
+  languages, and the text limit is UTF-8 or Windows-1252. The maintainer
+  copies it to the Play listing.
 
 0.3.0, released 2026-11-18 (tag v0.3.0, GitHub release with the APK, the
 bundle and their `.sha256` files); after it, the Play description (#37)
@@ -469,8 +473,9 @@ The tables are in the pull requests.
   them to width and drawing them is skipped.
 - A hide or show message stays under the status line until the next sort,
   Find, or hide or show.
-- `fastlane/.../full_description.txt` and `store/` do not mention hiding
-  columns or Copy row; the maintainer edits the Play listing.
+- `store/full-description.txt` still has the 0.2.0 text; the Play
+  description is `fastlane/metadata/android/en-US/full_description.txt`,
+  and the maintainer edits the Play listing.
 - The README says the bundle on a GitHub release is signed with CI's
   throwaway key, but `release.yml` signs it with the release key.
 
