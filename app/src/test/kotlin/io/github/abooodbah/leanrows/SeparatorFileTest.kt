@@ -66,11 +66,18 @@ class SeparatorFileTest {
         val oneColumn = File(desktop, "inline-one-column.csv").readBytes()
         assertEquals(Reading(Format.CSV, SeparatorOrigin.KIND), reading("inline-one-column.csv", oneColumn))
         assertEquals(Reading(Format.CSV, SeparatorOrigin.SAMPLE), reading("comma.csv", "a,b\nc,d\n".toByteArray()))
-        // Lines have no separator, and their first bytes are not sampled for one.
-        val never = { throw AssertionError("sampled") }
-        assertEquals(Reading(Format.LOG, null), Format.decide("a.log", null, "a;b\n".toByteArray(), never))
-        assertEquals(Reading(Format.JSONL, null), Format.decide("a.jsonl", null, "{}\n".toByteArray(), never))
-        assertEquals(Reading(Format.TSV, SeparatorOrigin.KIND), Format.decide("a.tsv", null, "a;b\n".toByteArray(), never))
+        // Lines have no separator. Every text file's first bytes are read once,
+        // for the encoding, and a CSV file's separator comes from the same sample.
+        var samples = 0
+        fun once(text: String): () -> Sample = { samples++; Sample(text.toByteArray(), wholeFile = true) }
+        assertEquals(Reading(Format.LOG, null), Format.decide("a.log", null, "a;b\n".toByteArray(), once("a;b\n")))
+        assertEquals(Reading(Format.JSONL, null), Format.decide("a.jsonl", null, "{}\n".toByteArray(), once("{}\n")))
+        assertEquals(Reading(Format.TSV, SeparatorOrigin.KIND), Format.decide("a.tsv", null, "a;b\n".toByteArray(), once("a;b\n")))
+        assertEquals(
+            Reading(Format.CSV.withSeparator(Separator.SEMICOLON), SeparatorOrigin.SAMPLE),
+            Format.decide("a.csv", null, "a;b\n".toByteArray(), once("a;b\n")),
+        )
+        assertEquals(4, samples)
     }
 
     @Test fun aByteOrderMarkBeforeAQuotedSemicolonField() {

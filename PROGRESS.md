@@ -256,6 +256,13 @@ Zoom did not exist before 0.2.0; it is measured with the settings sheet.
   open, and is not changed; the status line says "(chosen)". Text lines
   and sheets have no separator, so the item is greyed for them. Turning
   the phone keeps the choice.
+- Windows-1252 text (#46), as in desktop 0.8.0: the first 64 KiB of a
+  file choose UTF-8 or Windows-1252 with the desktop's rules, and a file
+  that is not UTF-8 shows its accented letters, euro signs and curly
+  quotes. Cells, Copy, Copy row, Find and text sort use the decoded text;
+  the five bytes Windows-1252 does not define stay `\xNN`. Find says so
+  when a character of the query has no Windows-1252 byte. The status line
+  names the encoding when it is not UTF-8.
 
 0.3.0, released 2026-11-18 (tag v0.3.0, GitHub release with the APK, the
 bundle and their `.sha256` files); after it, the Play description (#37)
@@ -354,7 +361,7 @@ and the README, site and screenshots (#38):
 
 ## In progress
 
-- Step 8, Windows-1252 text (branch `ccr-48c57e88-pl43xg-windows-1252`).
+- Step 9, More > Encoding (branch `ccr-48c57e88-pl43xg-choose-encoding`).
 
 ## Remaining
 
@@ -455,6 +462,24 @@ release workflow check (#33, by hand). The tables are in the pull requests.
   (#44). The desktop always has a file name.
 
 ## Measured numbers
+
+More > Separator (#45), main against the branch, budgets job on the API
+34 emulator, 7 alternating rounds, median and range (run 49596576289).
+This runner was slower than #44's on both sides. Nothing on the way to the
+first rows changed; the ranges of the cold start overlap almost fully:
+
+| Measure | main | #45 |
+| --- | ---: | ---: |
+| Release APK, all ABIs (bytes) | 232,068 | 232,988 |
+| Cold start to first frame, weather-stations.csv (ms, median of 9) | 1,004 | 1,009 |
+| Cold start to rows drawn, weather-stations.csv (ms, median of 9) | 1,286 (1,104 to 1,416) | 1,340 (1,148 to 1,469) |
+| large-multiline.csv drawn (ms) | 1,319 (1,299 to 1,565) | 1,326 (1,267 to 1,651) |
+| Indexing large-multiline.csv (ms) | 220 (174 to 341) | 198 (171 to 240) |
+| PSS after large-multiline.csv (KB) | 26,139 | 26,119 |
+| Janky frames over 10 swipes, share (software GPU) | 82.52% | 82.71% |
+| Find next, no match, large-multiline.csv (ms) | 463 | 454 |
+| Find previous, no match, large-multiline.csv (ms) | 234 | 221 |
+| Sort 1,000,001 rows, text (ms) | 1,506 | 1,469 |
 
 Separators (#44), main against the branch, budgets job on the API 34
 emulator, 7 alternating rounds, median and range (run 49590982860).

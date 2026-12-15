@@ -1,0 +1,156 @@
+[
+  {
+    "name": "Nothing is read as Windows-1252",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/TextEncoding.kt",
+    "old": "            return if (invalid) WINDOWS_1252 else UTF8",
+    "new": "            return UTF8"
+  },
+  {
+    "name": "A UTF-8 character does not keep UTF-8",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/TextEncoding.kt",
+    "old": "                    length > 0 -> return UTF8",
+    "new": "                    length > 0 -> index += length"
+  },
+  {
+    "name": "A cut sequence counts in a sample, not in a whole file",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/TextEncoding.kt",
+    "old": "                        if (wholeFile) invalid = true",
+    "new": "                        if (!wholeFile) invalid = true"
+  },
+  {
+    "name": "A sequence cut by the sample's end is an error",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/TextEncoding.kt",
+    "old": "                if (index + offset >= bytes.size) return 0",
+    "new": "                if (index + offset >= bytes.size) return -offset"
+  },
+  {
+    "name": "A NUL byte does not keep UTF-8",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/TextEncoding.kt",
+    "old": "            if (sample.contains(0)) return UTF8\n",
+    "new": "\n"
+  },
+  {
+    "name": "A UTF-16 byte order mark does not keep UTF-8",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/TextEncoding.kt",
+    "old": "            if (startsWith(sample, UTF8_BOM) || startsWith(sample, UTF16_LE) || startsWith(sample, UTF16_BE)) return UTF8",
+    "new": "            if (startsWith(sample, UTF8_BOM)) return UTF8"
+  },
+  {
+    "name": "The second byte's range is not checked",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/TextEncoding.kt",
+    "old": "                val ok = if (offset == 1) next in low..high else next in 0x80..0xBF",
+    "new": "                val ok = next in 0x80..0xBF"
+  },
+  {
+    "name": "Windows-1252 bytes are not decoded",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Fields.kt",
+    "old": "                encoding == TextEncoding.WINDOWS_1252 -> windows1252Char(lead)",
+    "new": "                encoding == TextEncoding.WINDOWS_1252 -> -1"
+  },
+  {
+    "name": "Windows-1252 bytes are read as UTF-8 sequences",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Fields.kt",
+    "old": "                lead < 0x80 || encoding == TextEncoding.WINDOWS_1252 -> 1",
+    "new": "                lead < 0x80 -> 1"
+  },
+  {
+    "name": "The five undefined bytes show as characters",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/TextEncoding.kt",
+    "old": "    return if (code == 0) -1 else code",
+    "new": "    return if (code == 0) byte else code"
+  },
+  {
+    "name": "Cells ignore the file's encoding",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Fields.kt",
+    "old": "                cells += CellText.decode(field.toByteArray(), 0, field.size(), fieldTruncated, format.encoding)",
+    "new": "                cells += CellText.decode(field.toByteArray(), 0, field.size(), fieldTruncated)"
+  },
+  {
+    "name": "Find writes the query in UTF-8",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Finder.kt",
+    "old": "        val bytes = table.format.encoding.encode(",
+    "new": "        val bytes = TextEncoding.UTF8.encode("
+  },
+  {
+    "name": "Every character can be written",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/TextEncoding.kt",
+    "old": "            if (windows1252Byte(code) < 0) return code\n",
+    "new": "\n"
+  },
+  {
+    "name": "Bytes 0x80 to 0x9F are written as themselves",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/TextEncoding.kt",
+    "old": "    if (code < 0x80 || code in 0xA0..0xFF) return code",
+    "new": "    if (code < 0x80 || code in 0x80..0xFF) return code"
+  },
+  {
+    "name": "Sort keys keep their Windows-1252 bytes",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Sort.kt",
+    "old": "        if (windows1252 && byte < 0) {",
+    "new": "        if (false && byte < 0) {"
+  },
+  {
+    "name": "Sort keys keep only the first byte of a character",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Sort.kt",
+    "old": "            for (utf8 in WINDOWS_1252_SORT_UTF8[byte + 128]) keyByte(utf8)",
+    "new": "            keyByte(WINDOWS_1252_SORT_UTF8[byte + 128][0])"
+  },
+  {
+    "name": "Long keys are read back as bytes",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Sort.kt",
+    "old": "            if (!digits && windows1252 && byte >= 0x80) {",
+    "new": "            if (false) {"
+  },
+  {
+    "name": "Long keys read back only the first byte of a character",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Sort.kt",
+    "old": "                pendingAt = 1\n",
+    "new": "                pendingAt = utf8.size\n"
+  },
+  {
+    "name": "The encoding is not detected",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Format.kt",
+    "old": ".withEncoding(TextEncoding.detect(first.bytes, first.wholeFile))",
+    "new": ""
+  },
+  {
+    "name": "The sample is never the whole file",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Format.kt",
+    "old": "TextEncoding.detect(first.bytes, first.wholeFile)",
+    "new": "TextEncoding.detect(first.bytes, false)"
+  },
+  {
+    "name": "The status does not name the encoding",
+    "suite": "device",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/MainActivity.kt",
+    "old": "        if (table.format.encoding != TextEncoding.UTF8) parts += ",
+    "new": "        if (false) parts += "
+  },
+  {
+    "name": "Find searches for a character it cannot write",
+    "suite": "device",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/MainActivity.kt",
+    "old": "        document.table.format.encoding.unwritable(text)?.let { character ->",
+    "new": "        TextEncoding.UTF8.unwritable(text)?.let { character ->"
+  }
+]

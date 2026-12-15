@@ -1,8 +1,8 @@
 package io.github.abooodbah.leanrows
 
 /**
- * Find in the file, as the desktop app does it: the text's UTF-8 bytes
- * anywhere in a record's raw bytes, with only ASCII letters folded when case
+ * Find in the file, as the desktop app does it: the text written in the
+ * file's encoding, anywhere in a record's raw bytes, with only ASCII letters folded when case
  * does not have to match. A match can cross a line break inside a quoted CSV
  * field but never the end of a record. The search reads the file itself, so
  * it also works on rows the background scan has not reached yet.
@@ -43,7 +43,8 @@ class Finder(private val table: Table) {
     private fun needle(text: String, matchCase: Boolean): ByteArray? {
         // The find field is one line, and a record never contains a line break
         // outside quotes, so line breaks cannot be part of a match.
-        val bytes = text.replace("\r", "").replace("\n", "").toByteArray(Charsets.UTF_8)
+        // A character the file's encoding has no byte for is not searched for (see TextEncoding.unwritable).
+        val bytes = table.format.encoding.encode(text.replace("\r", "").replace("\n", "")) ?: return null
         if (bytes.isEmpty()) return null
         return if (matchCase) bytes else ByteArray(bytes.size) { fold(bytes[it]) }
     }

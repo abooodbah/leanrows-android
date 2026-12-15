@@ -504,6 +504,9 @@ internal class KeyReader(
     private val target = request.column
     private val numeric = request.mode == SortMode.NUMERIC
 
+    /** Keys of a Windows-1252 file are kept as the UTF-8 of their characters, as on the desktop. */
+    private val windows1252 = format.encoding == TextEncoding.WINDOWS_1252
+
     private var state = State.FIELD_START
     private var offset = start
     private var pendingCrEnd = -1L
@@ -604,6 +607,14 @@ internal class KeyReader(
 
     private fun key(byte: Byte) {
         if (column != target || keyEnd >= 0) return
+        if (windows1252 && byte < 0) {
+            for (utf8 in WINDOWS_1252_SORT_UTF8[byte + 128]) keyByte(utf8)
+            return
+        }
+        keyByte(byte)
+    }
+
+    private fun keyByte(byte: Byte) {
         if (textLength < Sorter.KEY_BYTES) text[textLength.toInt()] = byte
         textLength++
         if (numeric) number.push(byte, digits)
@@ -849,8 +860,9 @@ internal class EntryCompare(private val source: ByteSource, format: Format, requ
     private val descending = request.descending
     private val numeric = request.mode == SortMode.NUMERIC
     private val lines = format.delimiter == null
-    private val left = KeyStream(source, lines)
-    private val right = KeyStream(source, lines)
+    private val windows1252 = format.encoding == TextEncoding.WINDOWS_1252
+    private val left = KeyStream(source, lines, windows1252)
+    private val right = KeyStream(source, lines, windows1252)
 
     var fallbackBytes = 0L
         private set
@@ -949,8 +961,12 @@ internal class EntryCompare(private val source: ByteSource, format: Format, requ
     }
 }
 
-/** A field's bytes read again from the file, with its quotes taken off, or its significant digits. */
-private class KeyStream(private val source: ByteSource, private val lines: Boolean) {
+/**
+ * A field's bytes read again from the file, with its quotes taken off, or its
+ * significant digits. Text of a Windows-1252 file comes as the UTF-8 of its
+ * characters, as [KeyReader] keeps it; digits are ASCII in both encodings.
+ */
+private class KeyStream(private val source: ByteSource, private val lines: Boolean, private val windows1252: Boolean) {
     private val buffer = ByteArray(4096)
     private var position = 0L
     private var end = 0L
@@ -962,6 +978,10 @@ private class KeyStream(private val source: ByteSource, private val lines: Boole
     private var digits = false
     private var skipping = true
     private var stopped = false
+
+    /** The rest of one character's UTF-8, for a Windows-1252 byte from 0x80. */
+    private var pending: ByteArray? = null
+    private var pendingAt = 0
     var read = 0L
         private set
 
@@ -976,13 +996,24 @@ private class KeyStream(private val source: ByteSource, private val lines: Boole
         this.digits = digits
         skipping = true
         stopped = false
+        pending = null
         read = 0
     }
 
     /** The next byte (0 to 255), or -1 at the end. */
     fun next(): Int {
+        pending?.let { utf8 ->
+            if (pendingAt < utf8.size) return utf8[pendingAt++].toInt() and 0xFF
+            pending = null
+        }
         while (true) {
             val byte = decoded()
+            if (!digits && windows1252 && byte >= 0x80) {
+                val utf8 = WINDOWS_1252_SORT_UTF8[byte - 0x80]
+                pending = utf8
+                pendingAt = 1
+                return utf8[0].toInt() and 0xFF
+            }
             if (byte < 0 || !digits) return byte
             if (stopped) return -1
             if (byte == 'e'.code || byte == 'E'.code) {

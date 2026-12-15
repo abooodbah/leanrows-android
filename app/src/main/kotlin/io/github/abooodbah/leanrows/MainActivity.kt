@@ -505,7 +505,7 @@ class MainActivity : Activity() {
         val started = SystemClock.elapsedRealtimeNanos()
         val reading = Format.decide(name, mimeType, head) { Sample.of(source) }
         // scripts/measure.sh reads this line.
-        Log.i(TAG, "format ${reading.format.kind} with ${reading.format.separator} (${reading.origin}) in ${(SystemClock.elapsedRealtimeNanos() - started) / 1000} us")
+        Log.i(TAG, "format ${reading.format.kind} with ${reading.format.separator} (${reading.origin}) in ${reading.format.encoding} in ${(SystemClock.elapsedRealtimeNanos() - started) / 1000} us")
         return reading
     }
 
@@ -659,6 +659,8 @@ class MainActivity : Activity() {
         }
         parts += kind
         separatorNote(table.format, document.separatorOrigin)?.let { parts += it }
+        // The encoding is named when it is not UTF-8, after the separator, as on the desktop.
+        if (table.format.encoding != TextEncoding.UTF8) parts += say(R.string.status_encoding_detected, table.format.encoding.label)
         document.order?.let { parts += say(R.string.status_sorted_by, describe(document, it.request)) }
         when (val hidden = document.state.columns.hiddenCount) {
             0 -> Unit
@@ -829,6 +831,12 @@ class MainActivity : Activity() {
         val text = findText.text.toString()
         if (text.isEmpty()) {
             status.text = say(R.string.find_empty)
+            return
+        }
+        // Find writes the text in the file's encoding, and says so when it cannot, as on the desktop.
+        document.table.format.encoding.unwritable(text)?.let { character ->
+            document.findGeneration.incrementAndGet()
+            status.text = say(R.string.find_not_encodable, String(Character.toChars(character)), document.table.format.encoding.label)
             return
         }
         val exact = matchCase.isChecked
