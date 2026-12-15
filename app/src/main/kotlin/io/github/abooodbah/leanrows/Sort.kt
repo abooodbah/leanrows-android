@@ -152,8 +152,9 @@ class Sorter(
         val runs = ArrayList<Run>()
         var file: Scratch? = null
         var total = 0L
-        // A byte order mark at byte 0 is not part of the first key, as in RecordScanner.
-        val start = if (!ownKeys && startsWithMark()) UTF8_BOM.size.toLong() else 0L
+        // A byte order mark at byte 0 is not part of the first key, as in Table.
+        // A keys file of the sort's own has none.
+        val start = if (ownKeys) 0L else startAfterMark(source)
         val rows = if (ownKeys) SpanReader(source, format) else null
         val reader = KeyReader(keyFormat, keyRequest, start) { entry, length ->
             rows?.place(entry)
@@ -209,18 +210,6 @@ class Sorter(
         }
         writer.flush()
         return file
-    }
-
-    /** Whether the file's first bytes are a whole UTF-8 byte order mark. Part of one is data. */
-    private fun startsWithMark(): Boolean {
-        val first = ByteArray(UTF8_BOM.size)
-        var filled = 0
-        while (filled < first.size) {
-            val read = source.read(filled.toLong(), first, filled, first.size - filled)
-            if (read <= 0) return false
-            filled += read
-        }
-        return first.contentEquals(UTF8_BOM)
     }
 
     /** Writes the rank files from [entries] in sorted order, then the reverse map. */
@@ -627,7 +616,7 @@ internal object Entry {
  * entry to [emit] (the array is reused). Quotes are taken off a quoted
  * field and doubled quotes become one, as the desktop compares them. The
  * walk starts at [start]: after a byte order mark at byte 0, which is not
- * part of the first key, as in [RecordScanner].
+ * part of the first key (see [startAfterMark]).
  */
 internal class KeyReader(
     format: Format,

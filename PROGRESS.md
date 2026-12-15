@@ -228,7 +228,29 @@ Zoom did not exist before 0.2.0; it is measured with the settings sheet.
   so the language step can relabel the open screen. The .xlsx reader's
   messages and the sort limits stay in English in the code for now, as the
   desktop writes its reader messages in English. The APK grew by 8,448
-  bytes, the new string resources.
+  bytes, the new string resources (run 49541729034, numbers below).
+- The app's version in the settings sheet (#43): the sheet ends with
+  "LeanRows" and the installed `versionName`, read from the package
+  manager, as the desktop's settings show it. No update check. Nothing
+  runs at start for it; the APK grew by 268 bytes (run 49545065594,
+  numbers below).
+- A byte order mark at byte 0 is not data (#42), as in desktop 0.8.0: the
+  table's scan, row reads, the sort's key reader and Find start after a
+  UTF-8 mark, so it no longer shows in the first cell and a quote right
+  after it opens the first field. Part of a mark, or a mark later in the
+  file, stays data. The file's first three bytes are read once, and the
+  per-byte loops are the same as before. With the check inside the record
+  scanner, Find next with no match was 15 to 25% slower in three CI runs
+  (49539286192, 49549737027, 49554532100), and in the first run, with the
+  check inside the per-byte loop, indexing took 201 ms against 116 ms.
+- Separators (#44), as in desktop 0.8.0: a `.csv` file separated by
+  semicolons, tabs or pipes opens in columns. The first 64 KiB decide, with
+  the desktop's rules from `separator.rs`: a `sep=` first line, then the
+  separator that splits the first 256 records most consistently, with the
+  desktop's tie rules; the comma stays when nothing decides. TSV keeps the
+  tab. The status line names a separator that is not the comma, and whether
+  it was detected or came from the `sep=` line. `Format` carries the
+  separator, so the scanner, Find, Copy row and sorting use it unchanged.
 
 0.3.0, released 2026-11-18 (tag v0.3.0, GitHub release with the APK, the
 bundle and their `.sha256` files); after it, the Play description (#37)
@@ -327,10 +349,6 @@ and the README, site and screenshots (#38):
 
 ## In progress
 
-- Step 4, the app's version in the settings sheet (branch
-  `ccr-48c57e88-pl43xg-version`).
-- Step 5, the byte order mark (#42).
-- Step 6, separators (branch `ccr-48c57e88-pl43xg-separators`).
 - Step 7, More > Separator (branch `ccr-48c57e88-pl43xg-choose-separator`).
 - Step 8, Windows-1252 text (branch `ccr-48c57e88-pl43xg-windows-1252`).
 
@@ -425,8 +443,65 @@ release workflow check (#33, by hand). The tables are in the pull requests.
   reach the screen (#39); a rerun of the job passed.
 - CI jobs sometimes fail before building because Maven Central answers
   HTTP 429; a rerun of the failed job is enough (#41).
+- A semicolon or pipe file that arrives with no name and no CSV content
+  type is still sniffed for commas and tabs only, and opens as text lines
+  (#44). The desktop always has a file name.
 
 ## Measured numbers
+
+The byte order mark (#42), main against the branch, budgets job on the
+API 34 emulator, 7 alternating rounds, median and range (run 49559447214).
+This runner was slower than #43's on both sides. Find is one sample each;
+Find previous read 166 against 203 ms here and 160 against 146 ms in run
+49549737027, and the plan's run on identical code read 160 and 178 ms:
+
+| Measure | main | #42 |
+| --- | ---: | ---: |
+| Release APK, all ABIs (bytes) | 227,296 | 227,956 |
+| Cold start to first frame, weather-stations.csv (ms, median of 9) | 862 | 802 |
+| Cold start to rows drawn, weather-stations.csv (ms, median of 9) | 1,127 | 1,095 |
+| Indexing large-multiline.csv (ms) | 216 (173 to 303) | 237 (182 to 290) |
+| Indexing giant-record.csv (ms) | 713 (695 to 754) | 777 (664 to 788) |
+| PSS after large-multiline.csv (KB) | 26,221 | 26,286 |
+| Janky frames over 10 swipes, share (software GPU) | 78.43% | 82.2% |
+| Find next, no match, large-multiline.csv (ms) | 431 | 439 |
+| Find previous, no match, large-multiline.csv (ms) | 166 | 203 |
+| Sort 1,000,001 rows, text (ms) | 1,373 | 1,436 |
+| System switch to dark until rows drawn (ms, one sample) | 52 | 44 |
+
+The app's version (#43), main against the branch, budgets job on the API
+34 emulator, 7 alternating rounds, median and range (run 49545065594).
+This runner was slower than #41's on both sides:
+
+| Measure | main | #43 |
+| --- | ---: | ---: |
+| Release APK, all ABIs (bytes) | 227,100 | 227,368 |
+| Cold start to first frame, weather-stations.csv (ms, median of 9) | 681 | 705 |
+| Cold start to rows drawn, weather-stations.csv (ms, median of 9) | 886 | 905 |
+| large-multiline.csv drawn (ms) | 1,001 (916 to 1,095) | 967 (908 to 1,065) |
+| shuffled-1000000.csv drawn (ms) | 949 (839 to 1,070) | 973 (909 to 1,112) |
+| PSS after large-multiline.csv (KB) | 26,022 | 26,214 |
+| Janky frames over 10 swipes, share (software GPU) | 64.17% | 62.89% |
+| Sort 1,000,001 rows, text (ms) | 858 | 843 |
+| System switch to dark until rows drawn (ms, one sample) | 42 | 42 |
+
+Interface text in string resources (#41), main against the branch, budgets
+job on the API 34 emulator, 7 alternating rounds, median and range (run
+49541729034):
+
+| Measure | main | #41 |
+| --- | ---: | ---: |
+| Release APK, all ABIs (bytes) | 218,724 | 227,172 |
+| Cold start to rows drawn, weather-stations.csv (ms, median of 9) | 687 | 702 |
+| large-multiline.csv drawn (ms) | 732 (692 to 754) | 754 (726 to 801) |
+| shuffled-1000000.csv drawn (ms) | 675 (568 to 807) | 729 (715 to 816) |
+| PSS after large-multiline.csv (KB) | 26,206 | 26,355 |
+| Janky frames over 10 swipes, share (software GPU) | 36.02% | 36.05% |
+| Sort 1,000,001 rows, text (ms) | 698 | 715 |
+| System switch to dark until rows drawn (ms, one sample) | 27 | 56 |
+
+The dark switch is one sample timed from the host; in #40's first run,
+with the same app code on both sides, it read 94 and 54 ms.
 
 0.4.0 baseline: main against the same app code, release builds, budgets
 job on the API 34 emulator (pixel_6 profile, SwiftShader), 7 alternating
