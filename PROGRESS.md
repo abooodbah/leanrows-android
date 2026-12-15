@@ -300,6 +300,9 @@ Zoom did not exist before 0.2.0; it is measured with the settings sheet.
   moves to a second row. The bundle keeps the three languages in the base
   APK. A CI job runs the System tests on emulators set to zh-CN, ja-JP and
   zh-SG.
+- Version 0.4.0 (#51): version code 6, the changelog entry, the release
+  notes in `docs/releases/v0.4.0.md`, the Play "What's new" text, the
+  README and the phone test.
 
 0.3.0, released 2026-11-18 (tag v0.3.0, GitHub release with the APK, the
 bundle and their `.sha256` files); after it, the Play description (#37)
@@ -398,8 +401,8 @@ and the README, site and screenshots (#38):
 
 ## In progress
 
-- Step 12, version 0.4.0: the bump pull request, then the tag, the
-  release files and the Play bundle run.
+- Step 12, version 0.4.0: after the bump (#51), the tag, the release files
+  and the Play bundle run.
 
 ## Remaining
 
@@ -408,8 +411,8 @@ and the README, site and screenshots (#38):
   measurement with base `v0.3.0` against `v0.4.0` on one runner (cold
   start, APK and bundle size, PSS after the large file, jank), recorded
   here with its run link.
-- The phone test below, on real hardware, now with hiding columns and Copy
-  row.
+- The phone test below, on real hardware, now with sorting a sheet and the
+  languages.
 - Strip the footer line the session's GitHub proxy added to the bodies of
   #29 to #36, and of the 0.4.0 pull requests.
 - Play Console setup and the closed test (see `store/closed-test.md`);
@@ -521,8 +524,59 @@ The tables are in the pull requests.
   phone's locale, not of the chosen language.
 - The result of the last Find in the status line gives way to the plain
   status when the language changes.
+- Find with no match read slower in 0.4.0 than in 0.3.0 in both attempts
+  of run 49642001421 (Find previous 89 and 123.5 ms, then 210 and 253 ms),
+  and slower after #50 than before it in both attempts of #50's run, with
+  the same search loop. No cause is found yet; run 49663419480 measures
+  #50 alone again.
 
 ## Measured numbers
+
+0.4.0 against 0.3.0: the version bump branch (cfc11ec, the app code of
+main at #50) against the `v0.3.0` tag, budgets job on the API 34 emulator
+in the flipped order, run twice (run 49642001421, attempts 1 and 2; the
+second runner was slower on both sides). The APK grows by 31,228 bytes
+(14%): string resources #41 +8,448, separators and encodings #44 to #47
++7,604, sheet sorting #49 +1,068, Chinese and Japanese #50 +13,756. The
+bundle grows from 480,708 to 519,713 bytes and what Play sends an arm64
+phone from 411,378 to 457,810 bytes, with the three languages in the base
+APK since #50. Find previous read slower in both attempts with the same
+search loop; the cause is not known:
+
+| Measure | 0.3.0, 1st | 0.4.0, 1st | 0.3.0, 2nd | 0.4.0, 2nd |
+| --- | ---: | ---: | ---: | ---: |
+| Release APK, all ABIs (bytes) | 218,724 | 249,952 | 218,724 | 249,952 |
+| Cold start to rows drawn, weather-stations.csv (ms, median of 18) | 817.5 | 758.5 | 1,119 | 1,086.5 |
+| The same, minus an empty app's first frame (ms) | 351 | 292 | 524 | 491 |
+| large-multiline.csv drawn (ms, median of 8) | 850 | 803 | 1,274.5 | 1,156.5 |
+| shuffled-1000000.csv drawn (ms, median of 8) | 798.5 | 808.5 | 1,156.5 | 1,266 |
+| giant-record.csv drawn (ms, median of 8) | 1,081 | 1,029 | 1,721.5 | 1,669 |
+| PSS after large-multiline.csv (KB) | 26,062 | 26,171 | 26,125.5 | 26,299 |
+| Janky frames over 10 swipes, share (software GPU) | 55.91% | 55.42% | 81.34% | 81.73% |
+| 90th percentile frame time over 10 swipes (ms) | 69 | 67 | 93 | 89 |
+| Find next, no match, large-multiline.csv (ms, median of 4) | 235.5 | 278 | 439.5 | 459.5 |
+| Find previous, no match, large-multiline.csv (ms, median of 4) | 89 | 123.5 | 210 | 253 |
+| Sort 1,000,001 rows, text (ms) | 743 | 700 | 1,432 | 1,363 |
+| large-weather.xlsx rows drawn (ms, median of 3) | 2,358 | 2,460 | 3,596 | 3,597 |
+
+Simplified Chinese and Japanese (#50), main against the branch, budgets
+job on the API 34 emulator in the flipped order, run twice on the same
+commits (run 49631528716, attempts 1 and 2). The first attempt put the
+start 10% to 16% behind and Find previous 36% behind; the second put the
+start ahead and Find previous within its range, so both are this
+emulator's spread. The budgets job runs in English only:
+
+| Measure | main, 1st | #50, 1st | main, 2nd | #50, 2nd |
+| --- | ---: | ---: | ---: | ---: |
+| Release APK, all ABIs (bytes) | 236,196 | 249,952 | 236,196 | 249,952 |
+| Cold start to rows drawn, weather-stations.csv (ms, median of 18) | 892 | 927 | 892.5 | 841 |
+| The same, minus an empty app's first frame (ms) | 335 | 370 | 408 | 357 |
+| large-multiline.csv drawn (ms, median of 8) | 871.5 | 951 | 883.5 | 908 |
+| PSS after large-multiline.csv (KB) | 26,160.5 | 26,248.5 | 26,237 | 26,344.5 |
+| Janky frames over 10 swipes, share (software GPU) | 73.09% | 71.87% | 71.55% | 72.25% |
+| Find next, no match, large-multiline.csv (ms, median of 4) | 369 | 359.5 | 318 | 387 |
+| Find previous, no match, large-multiline.csv (ms, median of 4) | 139.5 | 190 | 149.5 | 160 |
+| Sort 1,000,001 rows, text (ms) | 950 | 1,005 | 956 | 980 |
 
 Sorting `.xlsx` sheets (#49), main against the branch, budgets job on the
 API 34 emulator in the flipped order (run 49625621051). Nothing on the way
@@ -809,13 +863,13 @@ minutes.
 
 From the release page on GitHub, download onto the phone:
 
-- `LeanRows-0.3.0.apk`: the release build (minified), signed with a throwaway
+- `LeanRows-0.4.0.apk`: the release build (minified), signed with a throwaway
   key. Use this one for timing.
-- `LeanRows-0.3.0-debug.apk`: the debug build, for comparison only. It is slower
+- `LeanRows-0.4.0-debug.apk`: the debug build, for comparison only. It is slower
   by design.
 - `empty-app.apk`: an app with one empty screen, for the start-time
   baseline with adb (it has no launcher icon).
-- `LeanRows-0.3.0-phone-test-files.zip`: the files below. Unzip it into
+- `LeanRows-0.4.0-phone-test-files.zip`: the files below. Unzip it into
   Downloads.
 
 Open the APK from the browser's downloads or the Files app and allow the
@@ -911,6 +965,22 @@ M ms".
    the cells, with tabs between them and no station name.
 3. More (⋮) > Show all columns brings Column 3 back.
 
+### Sorting a sheet
+
+1. Open `large-weather.xlsx` and tap the title "A". Note how long it takes
+   until the status line says the sheet is sorted.
+2. Open `features.xlsx`, long-press the title "C" (Taken on) and choose
+   Sort numbers ascending: the dates sort in time order.
+
+### Languages
+
+1. Open the settings and choose 简体中文, then 日本語: the toolbar, the
+   status line, the column titles and the settings sheet change at once,
+   and the open file stays where it was.
+2. Choose System. If the phone is in English, the app is in English again.
+3. On a narrow phone, check that nothing in the toolbar, the find bar or the
+   settings sheet is cut off in Chinese and Japanese.
+
 ### Themes
 
 Tap the dot in the toolbar five times: System, Light, Dark, Dim, Dusk and
@@ -920,5 +990,6 @@ table in and out. Close and open the app: both are kept.
 ### What to send back
 
 Phone model, Android version, the three start times and the empty-app time,
-what the scrolling bars looked like, the workbook time, the sort time, and
-the memory numbers if you used adb.
+what the scrolling bars looked like, the workbook time, the sort times, the
+phone's width in dp if the languages check found text cut off, and the
+memory numbers if you used adb.
