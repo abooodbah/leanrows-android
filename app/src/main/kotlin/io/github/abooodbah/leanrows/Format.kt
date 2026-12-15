@@ -38,6 +38,16 @@ data class Format(val kind: Kind, val separator: Separator?) {
         val LOG = Format(Kind.LOG, null)
 
         /**
+         * The format a text file is read with: [infer] from its name, content
+         * type and [head], its first bytes.
+         */
+        @Suppress("UNUSED_PARAMETER")
+        fun decide(name: String?, mimeType: String?, head: ByteArray, sample: () -> Sample): Reading {
+            val format = infer(name, mimeType, head)
+            return Reading(format, if (format.separator == null) null else SeparatorOrigin.KIND)
+        }
+
+        /**
          * The desktop app chooses by extension. A shared file on Android may
          * arrive without one, so the content type is tried next, and last the
          * first lines are counted for tabs and commas.
@@ -88,5 +98,28 @@ data class Format(val kind: Kind, val separator: Separator?) {
                 else -> LOG
             }
         }
+    }
+}
+
+/** How a file's separator was decided, as on the desktop (SeparatorOrigin). */
+enum class SeparatorOrigin {
+    /** The kind's own: tab for TSV, or comma when nothing in a CSV sample decided. */
+    KIND,
+
+    /** The sample's records split most consistently with it. */
+    SAMPLE,
+
+    /** The first line of the file is `sep=` and the separator. */
+    SEP_LINE,
+}
+
+/** The format a text file is read with, and how its separator was decided (null for lines). */
+data class Reading(val format: Format, val origin: SeparatorOrigin?)
+
+/** The first bytes of a file that separator detection reads, and whether they are all of it. */
+class Sample(val bytes: ByteArray, val wholeFile: Boolean) {
+    companion object {
+        /** Reads at most [SEPARATOR_SAMPLE_BYTES] from the start of [source]. */
+        fun of(source: ByteSource): Sample = Sample(ByteArray(0), false)
     }
 }

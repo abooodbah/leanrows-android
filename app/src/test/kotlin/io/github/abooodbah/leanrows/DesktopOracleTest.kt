@@ -33,7 +33,9 @@ class DesktopOracleTest {
         val lines = javaClass.getResourceAsStream("/oracle/$name.jsonl.gz")!!
             .let { GZIPInputStream(it).bufferedReader().readLines() }
         val summary = JSONObject(lines.first())
-        val table = Table(ByteArraySource(bytes), Format.infer(name, null, bytes.copyOf(minOf(bytes.size, 4096))))
+        // The app's own choice of format and separator for the file.
+        val format = Format.decide(name, null, bytes.copyOf(minOf(bytes.size, 4096))) { Sample.of(ByteArraySource(bytes)) }.format
+        val table = Table(ByteArraySource(bytes), format)
         table.scan()
         assertEquals("$name rows", summary.getLong("rows"), table.rowCount)
         assertEquals("$name diagnostic", !summary.isNull("diagnostic"), table.unterminatedQuote)
