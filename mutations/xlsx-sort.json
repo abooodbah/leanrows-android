@@ -1,0 +1,51 @@
+[
+  {
+    "name": "Sheets are not sorted",
+    "suite": "device",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/MainActivity.kt",
+    "old": "        if (request.column >= document.state.columns.titles.size) return\n",
+    "new": "        if (request.column >= document.state.columns.titles.size || document.workbook != null) return\n"
+  },
+  {
+    "name": "Numeric order is offered for sheets",
+    "suite": "device",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/MainActivity.kt",
+    "old": "isEnabled = !numeric || document.workbook == null",
+    "new": "isEnabled = true"
+  },
+  {
+    "name": "Text order is greyed for sheets too",
+    "suite": "device",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/MainActivity.kt",
+    "old": "isEnabled = !numeric || document.workbook == null",
+    "new": "isEnabled = document.workbook == null"
+  },
+  {
+    "name": "Restoring the order keeps the sort files open",
+    "suite": "device",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/MainActivity.kt",
+    "old": "                        document.findThread.execute { old.close() }\n",
+    "new": "                        document.findThread.execute { }\n"
+  },
+  {
+    "name": "Switching the sheet keeps the sort files open",
+    "suite": "device",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/MainActivity.kt",
+    "old": "                    order?.close()\n",
+    "new": "\n"
+  },
+  {
+    "name": "A cancelled sort leaves its files open",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Sort.kt",
+    "old": "            // Everything but the finished order's own files.\n            for (file in opened) file.close()\n",
+    "new": "            // Everything but the finished order's own files.\n"
+  },
+  {
+    "name": "Closing an order leaves its rank file open",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Sort.kt",
+    "old": "        inverseFile.close()\n",
+    "new": "\n"
+  }
+]

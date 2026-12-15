@@ -18,7 +18,8 @@ Tap a column title to sort the whole file by it, as desktop LeanRows 0.4.0
 does: tap again to reverse, long-press for text or numeric order, tap Row
 for the file's own order. Rows keep their own numbers. A sort uses at most
 about 8 MB of memory and temporary files in the app's cache. Excel sheets
-are not sorted yet.
+sort by the text they show, as desktop LeanRows 0.8.0 does; numeric order
+is not offered for them yet.
 
 Long-press a column title and choose Hide column to take it out of the
 view, as desktop LeanRows 0.6.0 does; Show all columns, on the same menu,
