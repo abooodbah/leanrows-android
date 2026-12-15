@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Japanese, from desktop LeanRows v0.8.0 (crates/leanrows-win32/src/localization/japanese.rs).
+  Written by tools/l10n/generate.py; change mapping.json and run it again rather
+  than editing this file. Strings that exist only on Android are not here and
+  show in English.
+-->
+<resources>
+    <!-- Which table the app reads; not shown. -->
+    <string name="language_tag">ja</string>
+    <string name="find">検索</string>
+    <string name="find_hint">ファイル内検索</string>
+    <string name="find_previous">前を検索</string>
+    <string name="find_next">次を検索</string>
+    <string name="match_case">大文字と小文字を区別</string>
+    <string name="go_to_row">行へ移動</string>
+    <string name="open">開く</string>
+    <string name="open_file">データ ファイルを開く</string>
+    <string name="theme">テーマ</string>
+    <string name="settings">設定</string>
+    <string name="zoom">ズーム</string>
+    <string name="zoom_in">拡大</string>
+    <string name="zoom_out">縮小</string>
+    <string name="zoom_reset">リセット</string>
+    <string name="close_settings">設定を閉じる</string>
+    <string name="cancel">キャンセル</string>
+    <string name="sort_text_ascending">テキストを昇順で並べ替え</string>
+    <string name="sort_text_descending">テキストを降順で並べ替え</string>
+    <string name="sort_numbers_ascending">数値を昇順で並べ替え</string>
+    <string name="sort_numbers_descending">数値を降順で並べ替え</string>
+    <string name="restore_order">元の順序に戻す</string>
+    <string name="cancel_sort">並べ替えをキャンセル</string>
+    <string name="hide_column">列を非表示</string>
+    <string name="hide_column_choose">非表示にする列</string>
+    <string name="show_all_columns">すべての列を表示</string>
+    <string name="status_opening">ファイルを開いています...</string>
+    <string name="status_separator_detected">区切り文字：%1$s（自動検出）</string>
+    <string name="status_separator_line">区切り文字：%1$s（sep= 行による指定）</string>
+    <string name="status_separator_chosen">区切り文字：%1$s（手動で選択）</string>
+    <string name="status_encoding_detected">文字コード：%1$s（自動検出）</string>
+    <string name="status_encoding_chosen">文字コード：%1$s（手動で選択）</string>
+    <string name="separator_comma">カンマ</string>
+    <string name="separator_semicolon">セミコロン</string>
+    <string name="separator_tab">タブ</string>
+    <string name="separator_pipe">縦棒</string>
+    <string name="status_one_hidden">1 列が非表示</string>
+    <string name="status_many_hidden">%1$s 列が非表示</string>
+    <string name="status_empty_file">このファイルには行がありません。</string>
+    <string name="row_column">行</string>
+    <string name="preview_column">プレビュー</string>
+    <string name="data_column">列 %1$s</string>
+    <string name="accessible_row">行 %1$s</string>
+    <string name="cell_empty">(空)</string>
+    <string name="go">移動</string>
+    <string name="find_empty">検索するテキストを入力してください</string>
+    <string name="find_not_encodable">%1$s は検索できません。このファイルは %2$s として読み込まれており、この文字がありません。</string>
+    <string name="find_none_hidden">" 非表示の列も検索対象です"</string>
+    <string name="find_match_hidden">" · 非表示の列も検索対象です"</string>
+    <string name="sort_hidden_marker">" (非表示)"</string>
+    <string name="sort_mode_text">テキスト</string>
+    <string name="sort_mode_numbers">数値</string>
+    <string name="sort_ascending">昇順</string>
+    <string name="sort_descending">降順</string>
+    <string name="sort_failed">並べ替えできませんでした：%1$s</string>
+    <string name="sort_cancelled">並べ替えをキャンセルしました · 前の順序を維持しています</string>
+    <string name="column_only_data">非表示にできるのはデータ列だけです。</string>
+    <string name="column_already_hidden">その列は既に非表示です。</string>
+    <string name="column_last_shown">最後に表示されている列は非表示にできません。</string>
+    <string name="column_hid">%1$s を非表示にしました。ファイルは変更されていません。</string>
+    <string name="column_hid_sorted">" 行は引き続きこの列で並べ替えられています。"</string>
+    <string name="column_showing_all">%1$s 列すべてを表示しています。</string>
+    <string name="column_all_shown">すべての列が表示されています。</string>
+    <string name="separator">区切り文字</string>
+    <string name="separator_menu_comma">カンマ (,)</string>
+    <string name="separator_menu_semicolon">セミコロン (;)</string>
+    <string name="separator_menu_tab">タブ</string>
+    <string name="separator_menu_pipe">縦棒 (|)</string>
+    <string name="encoding">文字コード</string>
+    <string name="encoding_menu_utf8">UTF-8 で読む</string>
+    <string name="encoding_menu_windows_1252">Windows-1252（西ヨーロッパ言語）で読む</string>
+    <string name="theme_system">システム</string>
+    <string name="theme_light">ライト</string>
+    <string name="theme_dark">ダーク</string>
+    <string name="theme_dim">薄暗い</string>
+    <string name="theme_dusk">夕暮れ</string>
+    <string name="theme_system_resolved">システム (%1$s)</string>
+    <string name="theme_accessible">テーマ：%1$s。押すとテーマを切り替えます。</string>
+    <string name="theme_tooltip">テーマ：%1$s</string>
+    <string name="settings_version">LeanRows %1$s</string>
+    <string name="language">言語</string>
+    <string name="language_system">システム</string>
+</resources>

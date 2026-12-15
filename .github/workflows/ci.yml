@@ -54,16 +54,20 @@ jobs:
             exit 1
           fi
 
-      - name: Check the release APK keeps only English resources
-        # The app is in English; androidx.core brings strings in many languages.
+      - name: Check the release APK keeps only its three languages
+        # English, Simplified Chinese and Japanese; androidx.core brings
+        # strings in many more.
         run: |
           aapt2="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/aapt2"
           "$aapt2" dump configurations app/build/outputs/apk/release/app-release.apk > configurations.txt
-          languages="$(grep -E '^([a-z]{2,3}(-r[A-Z]{2})?|b\+[a-zA-Z+]+)(-|$)' configurations.txt | grep -vE '^en(-|$)' || true)"
+          languages="$(grep -E '^([a-z]{2,3}(-r[A-Z]{2})?|b\+[a-zA-Z+]+)(-|$)' configurations.txt | grep -vE '^(en|zh-rCN|ja)(-|$)' || true)"
           if [ -n "$languages" ]; then
             echo "::error::The release APK has resources for other languages: $(echo $languages | tr '\n' ' ')"
             exit 1
           fi
+          for language in zh-rCN ja; do
+            grep -qE "^$language(-|\$)" configurations.txt || { echo "::error::The release APK has no $language resources"; exit 1; }
+          done
           echo "Configurations: $(tr '\n' ' ' < configurations.txt)"
 
       - name: Report sizes
@@ -104,6 +108,16 @@ jobs:
           java -jar bundletool.jar build-apks --bundle=app/build/outputs/bundle/release/app-release.aab --output=arm64.apks --device-spec=arm64.json
           mkdir -p arm64
           java -jar bundletool.jar extract-apks --apks=arm64.apks --device-spec=arm64.json --output-dir=arm64
+          # The Language setting can choose Chinese or Japanese on an English
+          # phone, so Play must deliver them to it too.
+          aapt2="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/aapt2"
+          for language in zh-rCN ja; do
+            found=no
+            for apk in arm64/*.apk; do
+              if "$aapt2" dump configurations "$apk" | grep -qE "^$language(-|\$)"; then found=yes; fi
+            done
+            [ "$found" = yes ] || { echo "::error::Google Play would not deliver the $language text to an English phone"; exit 1; }
+          done
           {
             echo "### What Google Play delivers to an arm64 phone"
             echo

@@ -54,10 +54,20 @@ android {
         }
     }
 
-    // The app is in English; libraries' strings in other languages would
-    // only make resources.arsc larger. CI checks this.
+    // The app is in English, Simplified Chinese and Japanese, as desktop
+    // LeanRows 0.7.0 is; libraries' strings in other languages would only
+    // make resources.arsc larger. CI checks this.
     androidResources {
-        localeFilters += listOf("en")
+        localeFilters += listOf("en", "zh-rCN", "ja")
+    }
+
+    // The Language setting can show a language the phone does not use, so
+    // Google Play must not split the languages out of the base APK: it would
+    // install only the phone's. CI checks what an English phone gets.
+    bundle {
+        language {
+            enableSplit = false
+        }
     }
 
     compileOptions {
@@ -67,6 +77,10 @@ android {
 
     lint {
         abortOnError = true
+        // Strings that exist only on Android stay in English in the Chinese
+        // and Japanese tables until the maintainer has them translated;
+        // tools/l10n/generate.py lists them.
+        disable += "MissingTranslation"
         checkReleaseBuilds = true
         // Reports go to the CI artifact so a failure can be read without a rerun.
         htmlReport = true

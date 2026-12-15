@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The settings sheet: theme, table zoom and the version, as in LeanMark's settings panel. -->
+<!-- The settings sheet: theme, table zoom, language and the version, as in LeanMark's settings panel. -->
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/settings_sheet"
     android:layout_width="match_parent"
@@ -93,6 +93,24 @@
                 style="@style/ToolbarButton"
                 android:text="@string/zoom_reset" />
         </LinearLayout>
+
+        <!-- Language, as on the desktop: System follows the phone. MainActivity
+             sets the text of every choice. -->
+        <TextView
+            android:id="@+id/language_label"
+            style="@style/SettingsLabel"
+            android:text="@string/language" />
+
+        <RadioGroup
+            android:id="@+id/language_choices"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+
+            <RadioButton android:id="@+id/language_system" style="@style/SettingsChoice" android:text="@string/language_system" />
+            <RadioButton android:id="@+id/language_english" style="@style/SettingsChoice" android:text="@string/language_english" />
+            <RadioButton android:id="@+id/language_chinese" style="@style/SettingsChoice" android:text="@string/language_chinese" />
+            <RadioButton android:id="@+id/language_japanese" style="@style/SettingsChoice" android:text="@string/language_japanese" />
+        </RadioGroup>
 
         <!-- The app's version, as on the desktop. LeanRows does not check for updates. -->
         <TextView

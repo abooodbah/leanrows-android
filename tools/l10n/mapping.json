@@ -1,0 +1,377 @@
+{
+  "find": {
+    "desktop": "group_find",
+    "match": "same"
+  },
+  "find_hint": {
+    "desktop": "find_cue",
+    "match": "same"
+  },
+  "find_previous": {
+    "desktop": "menu_find_previous",
+    "match": "same"
+  },
+  "find_next": {
+    "desktop": "menu_find_next",
+    "match": "same"
+  },
+  "match_case": {
+    "desktop": "match_case",
+    "match": "same"
+  },
+  "go_to_row": {
+    "desktop": "goto_title",
+    "match": "same"
+  },
+  "open": {
+    "desktop": "open_button",
+    "match": "near"
+  },
+  "open_file": {
+    "desktop": "empty_open_button",
+    "match": "near"
+  },
+  "theme": {
+    "desktop": "theme_word",
+    "match": "same"
+  },
+  "settings": {
+    "desktop": "settings_button",
+    "match": "same"
+  },
+  "zoom": {
+    "desktop": "settings_zoom",
+    "match": "same"
+  },
+  "zoom_in": {
+    "desktop": "action_zoom_in",
+    "match": "same"
+  },
+  "zoom_out": {
+    "desktop": "action_zoom_out",
+    "match": "same"
+  },
+  "zoom_reset": {
+    "desktop": "settings_zoom_reset",
+    "match": "same"
+  },
+  "close_settings": {
+    "desktop": "settings_close",
+    "match": "same"
+  },
+  "cancel": {
+    "desktop": "goto_cancel",
+    "match": "same"
+  },
+  "sort_text_ascending": {
+    "desktop": "menu_sort_text_ascending",
+    "match": "same"
+  },
+  "sort_text_descending": {
+    "desktop": "menu_sort_text_descending",
+    "match": "same"
+  },
+  "sort_numbers_ascending": {
+    "desktop": "menu_sort_numbers_ascending",
+    "match": "same"
+  },
+  "sort_numbers_descending": {
+    "desktop": "menu_sort_numbers_descending",
+    "match": "same"
+  },
+  "restore_order": {
+    "desktop": "menu_restore_order",
+    "match": "same"
+  },
+  "cancel_sort": {
+    "desktop": "menu_cancel_sort",
+    "match": "same"
+  },
+  "hide_column": {
+    "desktop": "menu_hide_column",
+    "match": "same"
+  },
+  "hide_column_choose": {
+    "desktop": "menu_hide_column_submenu",
+    "match": "same"
+  },
+  "show_all_columns": {
+    "desktop": "menu_show_all_columns",
+    "match": "same"
+  },
+  "status_opening": {
+    "desktop": "status_opening",
+    "match": "near"
+  },
+  "status_separator_detected": {
+    "desktop": "status_separator_detected",
+    "match": "same",
+    "arguments": {
+      "separator": 1
+    }
+  },
+  "status_separator_line": {
+    "desktop": "status_separator_line",
+    "match": "same",
+    "arguments": {
+      "separator": 1
+    }
+  },
+  "status_separator_chosen": {
+    "desktop": "status_separator_chosen",
+    "match": "same",
+    "arguments": {
+      "separator": 1
+    }
+  },
+  "status_encoding_detected": {
+    "desktop": "status_encoding_detected",
+    "match": "same",
+    "arguments": {
+      "encoding": 1
+    }
+  },
+  "status_encoding_chosen": {
+    "desktop": "status_encoding_chosen",
+    "match": "same",
+    "arguments": {
+      "encoding": 1
+    }
+  },
+  "separator_comma": {
+    "desktop": "separator_comma",
+    "match": "same"
+  },
+  "separator_semicolon": {
+    "desktop": "separator_semicolon",
+    "match": "same"
+  },
+  "separator_tab": {
+    "desktop": "separator_tab",
+    "match": "same"
+  },
+  "separator_pipe": {
+    "desktop": "separator_pipe",
+    "match": "same"
+  },
+  "status_one_hidden": {
+    "desktop": "status_one_hidden",
+    "match": "same"
+  },
+  "status_many_hidden": {
+    "desktop": "status_many_hidden",
+    "match": "same",
+    "arguments": {
+      "count": 1
+    }
+  },
+  "status_empty_file": {
+    "desktop": "empty_title",
+    "match": "near"
+  },
+  "row_column": {
+    "desktop": "row_column",
+    "match": "same"
+  },
+  "preview_column": {
+    "desktop": "preview_column",
+    "match": "same"
+  },
+  "data_column": {
+    "desktop": "data_column",
+    "match": "same",
+    "arguments": {
+      "number": 1
+    }
+  },
+  "accessible_row": {
+    "desktop": "accessible_row",
+    "match": "same",
+    "arguments": {
+      "row": 1
+    }
+  },
+  "cell_empty": {
+    "desktop": "accessible_empty",
+    "match": "same"
+  },
+  "go": {
+    "desktop": "goto_ok",
+    "match": "same"
+  },
+  "find_empty": {
+    "desktop": "find_empty",
+    "match": "near"
+  },
+  "find_not_encodable": {
+    "desktop": "search_not_encodable",
+    "match": "same",
+    "arguments": {
+      "character": 1,
+      "encoding": 2
+    }
+  },
+  "find_none_hidden": {
+    "desktop": "status_hidden_searched",
+    "match": "near",
+    "before": " "
+  },
+  "find_match_hidden": {
+    "desktop": "status_hidden_searched",
+    "match": "same",
+    "before": " · "
+  },
+  "sort_hidden_marker": {
+    "desktop": "sort_hidden_marker",
+    "match": "same"
+  },
+  "sort_mode_text": {
+    "desktop": "sort_mode_text",
+    "match": "same"
+  },
+  "sort_mode_numbers": {
+    "desktop": "sort_mode_numbers",
+    "match": "near"
+  },
+  "sort_ascending": {
+    "desktop": "sort_ascending",
+    "match": "same"
+  },
+  "sort_descending": {
+    "desktop": "sort_descending",
+    "match": "same"
+  },
+  "sort_failed": {
+    "desktop": "sort_failed",
+    "match": "same",
+    "arguments": {
+      "error": 1
+    }
+  },
+  "sort_cancelled": {
+    "desktop": "sort_cancelled",
+    "match": "near"
+  },
+  "column_only_data": {
+    "desktop": "column_only_data",
+    "match": "same"
+  },
+  "column_already_hidden": {
+    "desktop": "column_already_hidden",
+    "match": "same"
+  },
+  "column_last_shown": {
+    "desktop": "column_last_visible",
+    "match": "near"
+  },
+  "column_hid": {
+    "desktop": "column_hid",
+    "match": "same",
+    "arguments": {
+      "title": 1
+    }
+  },
+  "column_hid_sorted": {
+    "desktop": "column_hid_sorted",
+    "match": "same"
+  },
+  "column_showing_all": {
+    "desktop": "column_showing_all",
+    "match": "same",
+    "arguments": {
+      "count": 1
+    }
+  },
+  "column_all_shown": {
+    "desktop": "column_all_shown",
+    "match": "same"
+  },
+  "separator": {
+    "desktop": "menu_separator",
+    "match": "same"
+  },
+  "separator_menu_comma": {
+    "desktop": "menu_separator_comma",
+    "match": "same"
+  },
+  "separator_menu_semicolon": {
+    "desktop": "menu_separator_semicolon",
+    "match": "same"
+  },
+  "separator_menu_tab": {
+    "desktop": "menu_separator_tab",
+    "match": "same"
+  },
+  "separator_menu_pipe": {
+    "desktop": "menu_separator_pipe",
+    "match": "same"
+  },
+  "encoding": {
+    "desktop": "menu_encoding",
+    "match": "same"
+  },
+  "encoding_menu_utf8": {
+    "desktop": "menu_encoding_utf8",
+    "match": "same"
+  },
+  "encoding_menu_windows_1252": {
+    "desktop": "menu_encoding_windows_1252",
+    "match": "same"
+  },
+  "theme_system": {
+    "desktop": "theme_system",
+    "match": "same"
+  },
+  "theme_light": {
+    "desktop": "theme_light",
+    "match": "same"
+  },
+  "theme_dark": {
+    "desktop": "theme_dark",
+    "match": "same"
+  },
+  "theme_dim": {
+    "desktop": "theme_dim",
+    "match": "same"
+  },
+  "theme_dusk": {
+    "desktop": "theme_dusk",
+    "match": "same"
+  },
+  "theme_system_resolved": {
+    "desktop": "theme_system_resolved",
+    "match": "same",
+    "arguments": {
+      "theme": 1
+    }
+  },
+  "theme_accessible": {
+    "desktop": "theme_accessible",
+    "match": "same",
+    "arguments": {
+      "theme": 1
+    }
+  },
+  "theme_tooltip": {
+    "desktop": "theme_tooltip",
+    "match": "same",
+    "arguments": {
+      "theme": 1
+    }
+  },
+  "settings_version": {
+    "desktop": "settings_version",
+    "match": "same",
+    "arguments": {
+      "version": 1
+    }
+  },
+  "language": {
+    "desktop": "settings_language",
+    "match": "same"
+  },
+  "language_system": {
+    "desktop": "language_system",
+    "match": "same"
+  }
+}
