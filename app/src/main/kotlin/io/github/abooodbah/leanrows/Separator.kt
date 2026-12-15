@@ -201,8 +201,10 @@ private class Profile(val separator: Separator) {
                 }
                 return true
             }
-            val scanner = RecordScanner(Format.CSV.withSeparator(separator))
-            scanner.feed(sample, 0, sample.size, ::accept)
+            // A byte order mark at byte 0 is not data, as for the table.
+            val start = if (sample.size >= UTF8_BOM.size && UTF8_BOM.indices.all { sample[it] == UTF8_BOM[it] }) UTF8_BOM.size else 0
+            val scanner = RecordScanner(Format.CSV.withSeparator(separator), start.toLong())
+            scanner.feed(sample, start, sample.size - start, ::accept)
             if (wholeFile && !stopped) scanner.finish(::accept)
             counts.sort(0, profile.records)
             var at = 0
