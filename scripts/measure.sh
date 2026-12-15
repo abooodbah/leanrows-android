@@ -10,6 +10,11 @@
 # turns, so drift in the emulator affects both alike. Every number comes from
 # am start -W, the "Fully drawn" line the app logs through reportFullyDrawn(),
 # dumpsys meminfo and dumpsys gfxinfo.
+#
+# The builds are timed in turn, and the order flips every round: as given in
+# odd rounds, reversed in even rounds. With an even number of rounds each
+# build is timed first in half of them, so whatever comes from being timed
+# first or second (a warmer emulator, the file cache) falls on both alike.
 set -euo pipefail
 
 PKG=io.github.abooodbah.leanrows
@@ -31,7 +36,7 @@ WORKBOOK=file/xlsx/large-weather.xlsx
 WORKBOOK_NAME="large-weather.xlsx (100,001 rows)"
 WORKBOOK_TYPE=application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
 
-ROUNDS=${ROUNDS:-3}
+ROUNDS=${ROUNDS:-6}
 STARTS_PER_ROUND=${STARTS_PER_ROUND:-3}
 STARTS=$((ROUNDS * STARTS_PER_ROUND))
 
@@ -49,6 +54,17 @@ for argument in "$@"; do
 done
 
 log() { echo "[measure] $*" >&2; }
+
+# The builds in the order round $1 times them: as given in odd rounds,
+# reversed in even rounds.
+order_of() {
+  local index
+  if [ $(($1 % 2)) = 1 ]; then
+    printf '%s\n' "${LABELS[@]}"
+  else
+    for ((index = ${#LABELS[@]} - 1; index >= 0; index--)); do printf '%s\n' "${LABELS[$index]}"; done
+  fi
+}
 
 # Root lets the script ask ART for its allocation count (SIGQUIT dump). The
 # AOSP emulator image allows it; elsewhere allocations are reported as NA.
@@ -215,16 +231,18 @@ if [ -n "$EMPTY_APK" ]; then
   log "empty app: first frame $EMPTY_FIRST ms (median of $STARTS)"
 fi
 
-declare -A FIRST_FRAME=() DRAWN=() PHASES=() PHASE_NAMES=()
+declare -A FIRST_FRAME=() DRAWN=() DRAWN_AT=() PHASES=() PHASE_NAMES=()
 for round in $(seq 1 "$ROUNDS"); do
-  for label in "${LABELS[@]}"; do
+  mapfile -t order < <(order_of "$round")
+  for position in "${!order[@]}"; do
+    label=${order[$position]}
     install "$label"
     open_document "$SMALL" "$SMALL_TYPE" >/dev/null # Warm-up after install.
     fully_drawn 10 >/dev/null
     for _ in $(seq 1 "$STARTS_PER_ROUND"); do
       total=$(open_document "$SMALL" "$SMALL_TYPE" | sed -n 's/^TotalTime: *//p')
       drawn=$(fully_drawn 10)
-      log "round $round $label: first frame ${total:-NA} ms, drawn $drawn ms; $(adb logcat -d -s LeanRows:I | grep -o 'create steps:.*' | head -n 1 || true)"
+      log "round $round $label (timed $((position + 1)) of ${#order[@]}): first frame ${total:-NA} ms, drawn $drawn ms; $(adb logcat -d -s LeanRows:I | grep -o 'create steps:.*' | head -n 1 || true)"
       # The app's own "phase NAME N ms" lines, from creation to each step.
       while read -r name value; do
         [ -n "$name" ] || continue
@@ -233,6 +251,7 @@ for round in $(seq 1 "$ROUNDS"); do
       done < <(adb logcat -d -v raw -s "${TIMING_TAG:-none}:I" | sed -n 's/^phase \(.*\) \([0-9][0-9]*\) ms$/\1 \2/p' | sed 's/ \([0-9][0-9]*\)$/|\1/' | tr ' ' '_' | tr '|' ' ')
       FIRST_FRAME[$label]+="${total:-NA}"$'\n'
       DRAWN[$label]+="$drawn"$'\n'
+      DRAWN_AT["$label|$position"]+="$drawn"$'\n'
     done
   done
 done
@@ -317,14 +336,17 @@ for file in "${OPEN_FILES[@]}"; do
 done
 sleep 20
 
-# Each round installs every build in turn, so drift in the emulator affects
-# both alike, and opens each large file once after a cold start: time until
-# the rows are drawn, indexing time and memory. After the first file, ten
-# swipes through it, as a reader would, measured with dumpsys gfxinfo.
-LARGE_ROUNDS=${LARGE_ROUNDS:-7}
-declare -A APP_PSS=() RENDERER_PSS=() TOTAL_PSS=() LARGE_DRAWN=() INDEXED=() FORMAT_US=() JANK=() JANK_SHARE=() FRAMES=() P90=() SCROLL_ALLOCS=() SCROLLED=()
+# Each round installs every build in turn, in the round's order, so drift in
+# the emulator affects both alike, and opens each large file once after a
+# cold start: time until the rows are drawn, indexing time and memory. After
+# the first file, ten swipes through it, as a reader would, measured with
+# dumpsys gfxinfo.
+LARGE_ROUNDS=${LARGE_ROUNDS:-8}
+declare -A APP_PSS=() RENDERER_PSS=() TOTAL_PSS=() LARGE_DRAWN=() LARGE_DRAWN_AT=() INDEXED=() FORMAT_US=() JANK=() JANK_SHARE=() FRAMES=() P90=() SCROLL_ALLOCS=() SCROLLED=()
 for round in $(seq 1 "$LARGE_ROUNDS"); do
-  for label in "${LABELS[@]}"; do
+  mapfile -t order < <(order_of "$round")
+  for position in "${!order[@]}"; do
+    label=${order[$position]}
     install "$label"
     open_document "$SMALL" "$SMALL_TYPE" >/dev/null # Warm-up after install.
     fully_drawn 10 >/dev/null
@@ -341,6 +363,7 @@ for round in $(seq 1 "$LARGE_ROUNDS"); do
       total=$(plus "${app:-NA}" "$renderer")
       log "round $round $label ${OPEN_FILES[$index]##*/}: drawn $drawn ms, format chosen in $format us, indexed $indexed ms, app ${app:-NA} KB, renderer $renderer KB in $(renderer_count) process(es), total $total KB"
       LARGE_DRAWN["$label|$index"]+="$drawn"$'\n'
+      [ "$index" != 0 ] || LARGE_DRAWN_AT["$label|$position"]+="$drawn"$'\n'
       INDEXED["$label|$index"]+="$indexed"$'\n'
       FORMAT_US["$label|$index"]+="$format"$'\n'
       APP_PSS["$label|$index"]+="${app:-NA}"$'\n'
@@ -390,31 +413,44 @@ open_large() {
 adb shell settings put system accelerometer_rotation 0 >/dev/null 2>&1 || true
 adb shell settings put system user_rotation 0 >/dev/null 2>&1 || true
 adb shell cmd uimode night no >/dev/null 2>&1 || true
+
+# Find with no match: next walks the file forward once, previous backward.
+# Each round installs every build in the round's order and times both on a
+# fresh start with the large file open.
+FIND_ROUNDS=${FIND_ROUNDS:-4}
+for round in $(seq 1 "$FIND_ROUNDS"); do
+  mapfile -t order < <(order_of "$round")
+  for label in "${order[@]}"; do
+    install "$label"
+    open_large
+    next=""; previous=""
+    dump=$(ui_dump)
+    find_button=$(centre_of "$dump" find)
+    if [ -n "$find_button" ]; then
+      adb shell input tap $find_button
+      sleep 1
+      adb shell input text zzqxj
+      sleep 1
+      dump=$(ui_dump)
+      next_button=$(centre_of "$dump" find_next)
+      previous_button=$(centre_of "$dump" find_previous)
+      if [ -n "$next_button" ] && [ -n "$previous_button" ]; then
+        adb logcat -c
+        adb shell input tap $next_button
+        next=$(wait_log "find next" 120 | grep -o "in [0-9]* ms" | awk '{ print $2 }' || true)
+        adb logcat -c
+        adb shell input tap $previous_button
+        previous=$(wait_log "find previous" 300 | grep -o "in [0-9]* ms" | awk '{ print $2 }' || true)
+      fi
+    fi
+    FIND_NEXT[$label]+="${next:-NA}"$'\n'
+    FIND_PREVIOUS[$label]+="${previous:-NA}"$'\n'
+    log "round $round $label find with no match: next ${next:-NA} ms, previous ${previous:-NA} ms"
+  done
+done
+
 for label in "${LABELS[@]}"; do
   install "$label"
-
-  # Find with no match: next walks the file forward once, previous backward.
-  open_large
-  dump=$(ui_dump)
-  find_button=$(centre_of "$dump" find)
-  if [ -n "$find_button" ]; then
-    adb shell input tap $find_button
-    sleep 1
-    adb shell input text zzqxj
-    sleep 1
-    dump=$(ui_dump)
-    next_button=$(centre_of "$dump" find_next)
-    previous_button=$(centre_of "$dump" find_previous)
-    if [ -n "$next_button" ] && [ -n "$previous_button" ]; then
-      adb logcat -c
-      adb shell input tap $next_button
-      FIND_NEXT[$label]=$(wait_log "find next" 120 | grep -o "in [0-9]* ms" | awk '{ print $2 }' || true)
-      adb logcat -c
-      adb shell input tap $previous_button
-      FIND_PREVIOUS[$label]=$(wait_log "find previous" 300 | grep -o "in [0-9]* ms" | awk '{ print $2 }' || true)
-    fi
-  fi
-  log "$label find with no match: next ${FIND_NEXT[$label]:-NA} ms, previous ${FIND_PREVIOUS[$label]:-NA} ms"
 
   # The system switches to dark: from the switch until the rows are drawn again.
   open_large
@@ -596,6 +632,14 @@ row() {
   row "**First frame minus the empty app** (ms, medians)" "${first_net[@]}"
   row "Cold start to $DRAWN_WHAT drawn, $SMALL_NAME (ms, median and range of $STARTS)" "${drawn[@]}"
   row "**Drawn minus the empty app's first frame** (ms, medians)" "${drawn_net[@]}"
+  # Each build's starts by their place in the round: timed first, timed second.
+  for position in 0 1; do
+    [ "${#LABELS[@]}" -gt "$position" ] || continue
+    at=()
+    for label in "${LABELS[@]}"; do at+=("$(median <<<"${DRAWN_AT[$label|$position]:-}")"); done
+    if [ "$position" = 0 ]; then place=first; else place=second; fi
+    row "The same, timed $place in its round (ms, median of $(grep -c . <<<"${DRAWN_AT[${LABELS[0]}|$position]:-}" || true))" "${at[@]}"
+  done
   small_app=(); small_renderer=(); small_total=()
   for label in "${LABELS[@]}"; do
     small_app+=("${SMALL_APP[$label]:-NA}")
@@ -619,6 +663,15 @@ row() {
       total+=("$(spread <<<"${TOTAL_PSS[$label|$index]:-}")")
     done
     row "$name drawn after a cold start (ms, median and range of $LARGE_ROUNDS)" "${large[@]}"
+    if [ "$index" = 0 ]; then
+      for position in 0 1; do
+        [ "${#LABELS[@]}" -gt "$position" ] || continue
+        at=()
+        for label in "${LABELS[@]}"; do at+=("$(median <<<"${LARGE_DRAWN_AT[$label|$position]:-}")"); done
+        if [ "$position" = 0 ]; then place=first; else place=second; fi
+        row "$name drawn, timed $place in its round (ms, median of $(grep -c . <<<"${LARGE_DRAWN_AT[${LABELS[0]}|$position]:-}" || true))" "${at[@]}"
+      done
+    fi
     if [ "$MEASURE_INDEXING" = yes ]; then
       row "Choosing the format of $name, separator detection included (us, median and range of $LARGE_ROUNDS)" "${format[@]}"
       row "Indexing all rows of $name (ms, median and range of $LARGE_ROUNDS)" "${indexed[@]}"
@@ -646,8 +699,8 @@ row() {
   row "Objects allocated over the 10 swipes (ART count, median and range)" "${allocs[@]}"
   find_next=(); find_previous=(); theme_ms=(); theme_rows=(); rotate_frames=(); rotate_jank=(); rotate_rows=(); rotate_pss=()
   for label in "${LABELS[@]}"; do
-    find_next+=("${FIND_NEXT[$label]:-NA}")
-    find_previous+=("${FIND_PREVIOUS[$label]:-NA}")
+    find_next+=("$(spread <<<"${FIND_NEXT[$label]:-}")")
+    find_previous+=("$(spread <<<"${FIND_PREVIOUS[$label]:-}")")
     theme_ms+=("${THEME_MS[$label]:-NA}")
     theme_rows+=("${THEME_ROWS[$label]:-NA}")
     rotate_frames+=("${ROTATE_FRAMES[$label]:-NA}")
@@ -655,8 +708,8 @@ row() {
     rotate_rows+=("${ROTATE_ROWS[$label]:-NA}")
     rotate_pss+=("${ROTATE_PSS[$label]:-NA}")
   done
-  row "Find next, no match, $LARGE_NAME (ms)" "${find_next[@]}"
-  row "Find previous, no match, $LARGE_NAME (ms)" "${find_previous[@]}"
+  row "Find next, no match, $LARGE_NAME (ms, median and range of $FIND_ROUNDS)" "${find_next[@]}"
+  row "Find previous, no match, $LARGE_NAME (ms, median and range of $FIND_ROUNDS)" "${find_previous[@]}"
   row "System switch to dark until rows are drawn again (ms)" "${theme_ms[@]}"
   row "First row on screen before and after the dark switch" "${theme_rows[@]}"
   row "Frames drawn while rotating to landscape" "${rotate_frames[@]}"
