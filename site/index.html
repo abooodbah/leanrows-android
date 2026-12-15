@@ -147,10 +147,13 @@
               <li>Find text anywhere in the file, with an option to match case</li>
               <li>Go to a row by number, and a fast scroller for long files</li>
               <li>Tap a cell to see all of it, and copy the cell or the whole row</li>
-              <li>Tap a column title to sort the whole file by it; tap again to reverse</li>
+              <li>Tap a column title to sort the whole file or Excel sheet by it; tap again to reverse</li>
               <li>Hide columns from the view; the file is not changed</li>
               <li>Five themes (System, Light, Dark, Dim, Dusk) and table zoom from 50% to 300%</li>
               <li>Quoted fields with commas and line breaks, as in spreadsheet exports</li>
+              <li>CSV files separated by commas, semicolons, tabs or pipes; the separator is detected and can be changed</li>
+              <li>Text in UTF-8 or Windows-1252, detected for each file</li>
+              <li>In English, Simplified Chinese or Japanese, following the phone or chosen in Settings</li>
               <li>Excel workbooks one sheet at a time, with a Sheet button for the others</li>
             </ul>
           </div>
@@ -160,8 +163,7 @@
               <li>Excel shows what the file stores: formulas are not calculated, and 12.5% shows as 0.125. Older <code>.xls</code>, <code>.xlsm</code> and <code>.xlsb</code> files are not supported.</li>
               <li>Columns are named Column 1, Column 2 and so on (A, B, C for Excel); the first row is shown as a row, not used as headers.</li>
               <li>A row shows at most 64 columns, and a cell at most 1,024 characters, as in the desktop version.</li>
-              <li>Text must be UTF-8. Other bytes are shown as <code>\xNN</code>.</li>
-              <li>Excel sheets cannot be sorted yet.</li>
+              <li>Text must be UTF-8 or Windows-1252. Bytes that are not text in the file's encoding are shown as <code>\xNN</code>.</li>
             </ul>
           </div>
         </div>
@@ -201,6 +203,7 @@
           <li>Open a large file (100,000 rows or more) and scroll to the end with the fast scroller.</li>
           <li>Use Find and Go to row, tap a cell and copy it, drag the table sideways, rotate the phone, and switch between light and dark.</li>
           <li>Sort by a column, hide a column and show it again, and try the themes and the zoom in Settings.</li>
+          <li>Open a file separated by semicolons, and switch the language in Settings to 简体中文 or 日本語 and back.</li>
         </ul>
         <div class="actions">
           <a class="button button-large button-secondary" href="https://github.com/abooodbah/leanrows-android/issues">Report an issue</a>
