@@ -46,11 +46,11 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content">
 
-            <RadioButton android:id="@+id/theme_system" style="@style/SettingsChoice" android:text="System" />
-            <RadioButton android:id="@+id/theme_light" style="@style/SettingsChoice" android:text="Light" />
-            <RadioButton android:id="@+id/theme_dark" style="@style/SettingsChoice" android:text="Dark" />
-            <RadioButton android:id="@+id/theme_dim" style="@style/SettingsChoice" android:text="Dim" />
-            <RadioButton android:id="@+id/theme_dusk" style="@style/SettingsChoice" android:text="Dusk" />
+            <RadioButton android:id="@+id/theme_system" style="@style/SettingsChoice" android:text="@string/theme_system" />
+            <RadioButton android:id="@+id/theme_light" style="@style/SettingsChoice" android:text="@string/theme_light" />
+            <RadioButton android:id="@+id/theme_dark" style="@style/SettingsChoice" android:text="@string/theme_dark" />
+            <RadioButton android:id="@+id/theme_dim" style="@style/SettingsChoice" android:text="@string/theme_dim" />
+            <RadioButton android:id="@+id/theme_dusk" style="@style/SettingsChoice" android:text="@string/theme_dusk" />
         </RadioGroup>
 
         <TextView
@@ -69,7 +69,7 @@
                 style="@style/ToolbarButton"
                 android:contentDescription="@string/zoom_out"
                 android:minWidth="48dp"
-                android:text="−"
+                android:text="@string/zoom_out_symbol"
                 android:textSize="20sp" />
 
             <TextView
@@ -85,7 +85,7 @@
                 style="@style/ToolbarButton"
                 android:contentDescription="@string/zoom_in"
                 android:minWidth="48dp"
-                android:text="+"
+                android:text="@string/zoom_in_symbol"
                 android:textSize="20sp" />
 
             <Button

@@ -63,11 +63,12 @@ class ThemeTest {
         assertEquals("Theme: System (Light). Activate to change theme.", button.contentDescription)
         assertEquals("Theme: System (Light)", button.tooltipText)
         viewer.assertShows(Palette.LIGHT)
+        val names = mapOf(Theme.LIGHT to "Light", Theme.DARK to "Dark", Theme.DIM to "Dim", Theme.DUSK to "Dusk")
         for ((theme, palette) in listOf(Theme.LIGHT to Palette.LIGHT, Theme.DARK to Palette.DARK, Theme.DIM to Palette.DIM, Theme.DUSK to Palette.DUSK)) {
             viewer.onActivity { it.findViewById<View>(R.id.theme).performClick() }
-            viewer.waitFor(theme.title) { it.themeForTest == theme }
+            viewer.waitFor(theme.key) { it.themeForTest == theme }
             viewer.assertShows(palette)
-            assertEquals("Theme: ${theme.title}", button.tooltipText)
+            assertEquals("Theme: ${names[theme]}", button.tooltipText)
             assertEquals(Palette.dot(theme), viewer.onActivity { it.dotForTest })
         }
         viewer.onActivity { it.findViewById<View>(R.id.theme).performClick() }
@@ -108,6 +109,16 @@ class ThemeTest {
         val titleSize = viewer.onActivity { it.findViewById<TextView>(R.id.title).textSize }
         viewer.onActivity { it.findViewById<View>(R.id.settings).performClick() }
         viewer.waitFor("the settings sheet") { it.settingsForTest?.isShowing == true }
+        val choices = viewer.onActivity { activity ->
+            listOf(R.id.theme_system, R.id.theme_light, R.id.theme_dark, R.id.theme_dim, R.id.theme_dusk)
+                .map { activity.settingsForTest!!.findViewById<RadioButton>(it).text.toString() }
+        }
+        assertEquals(listOf("System", "Light", "Dark", "Dim", "Dusk"), choices)
+        assertEquals(
+            "Column titles. Tap a title to sort by it, tap it again to reverse, tap Row for the file's order. " +
+                "Long-press a title for text or numeric order and to hide the column.",
+            viewer.onActivity { it.findViewById<View>(R.id.header).contentDescription },
+        )
         viewer.onActivity { it.settingsForTest!!.findViewById<RadioButton>(R.id.theme_dusk).performClick() }
         viewer.waitFor("Dusk") { it.themeForTest == Theme.DUSK }
         viewer.assertShows(Palette.DUSK)

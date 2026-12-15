@@ -1,0 +1,51 @@
+[
+  {
+    "name": "The header has no screen reader description",
+    "suite": "device",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/MainActivity.kt",
+    "old": "        header.contentDescription = say(R.string.header_description)\n",
+    "new": "\n"
+  },
+  {
+    "name": "The settings sheet names Dim as Dark",
+    "suite": "device",
+    "file": "app/src/main/res/layout/settings_sheet.xml",
+    "old": "android:text=\"@string/theme_dim\"",
+    "new": "android:text=\"@string/theme_dark\""
+  },
+  {
+    "name": "A row's screen reader name loses its number",
+    "suite": "device",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/MainActivity.kt",
+    "old": "cells[0] + number + cells[1] + text + cells[2]",
+    "new": "cells[0] + cells[1] + text + cells[2]"
+  },
+  {
+    "name": "The status line says 1 row for every file",
+    "suite": "device",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/MainActivity.kt",
+    "old": "say(R.string.status_rows, numbers.format(rows))",
+    "new": "say(R.string.status_one_row)"
+  },
+  {
+    "name": "The theme button says System without the theme it shows",
+    "suite": "device",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/MainActivity.kt",
+    "old": "if (theme == Theme.SYSTEM) say(R.string.theme_system_resolved, say(theme.shown(systemDark()).title)) else say(theme.title)",
+    "new": "say(theme.title)"
+  },
+  {
+    "name": "Every data column is called Column 1",
+    "suite": "device",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/MainActivity.kt",
+    "old": "{ say(R.string.data_column, it) },",
+    "new": "{ say(R.string.data_column, 1) },"
+  },
+  {
+    "name": "Find does not say which row it found",
+    "suite": "device",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/MainActivity.kt",
+    "old": "say(R.string.find_match, text, numbers.format(hit.row + 1))",
+    "new": "say(R.string.find_match, text, \"\")"
+  }
+]

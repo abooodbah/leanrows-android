@@ -222,6 +222,12 @@ Zoom did not exist before 0.2.0; it is measured with the settings sheet.
   time, the indexing time, the PSS and the frames over 10 swipes. In its
   own run, with the same app code on both sides, the medians differed by
   up to 8% (run 49531694107, numbers below).
+- Interface text in string resources (#41): every word the app shows comes
+  from `strings.xml` through one lookup, with the English text unchanged,
+  so the language step can relabel the open screen. The .xlsx reader's
+  messages and the sort limits stay in English in the code for now, as the
+  desktop writes its reader messages in English. The APK grew by 8,448
+  bytes, the new string resources.
 
 0.3.0, released 2026-11-18 (tag v0.3.0, GitHub release with the APK, the
 bundle and their `.sha256` files); after it, the Play description (#37)
@@ -320,15 +326,16 @@ and the README, site and screenshots (#38):
 
 ## In progress
 
-- Step 3, interface text in string resources (#41).
 - Step 4, the app's version in the settings sheet (branch
-  `ccr-48c57e88-pl43xg-version`, on top of #41).
+  `ccr-48c57e88-pl43xg-version`).
 - Step 5, the byte order mark (#42).
 - Step 6, separators (branch `ccr-48c57e88-pl43xg-separators`).
+- Step 7, More > Separator (branch `ccr-48c57e88-pl43xg-choose-separator`).
+- Step 8, Windows-1252 text (branch `ccr-48c57e88-pl43xg-windows-1252`).
 
 ## Remaining
 
-- Steps 7 to 13 of the 0.4.0 plan, in order. For step 10 the numeric
+- Steps 9 to 13 of the 0.4.0 plan, in order. For step 10 the numeric
   order of a sheet waits for the owner: the shown text, as the phone's CSV
   sort uses it (the plan above), or the stored number, as desktop 0.8.0
   sorts dates and times by their serial. Text order, Restore source order

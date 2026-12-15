@@ -5,19 +5,16 @@ package io.github.abooodbah.leanrows
  * in LeanMark's assets/reader.css). System shows Light or Dark as the device
  * does. The names are the ones every Lean app saves.
  */
-enum class Theme(val key: String, val title: String) {
-    SYSTEM("system", "System"),
-    LIGHT("light", "Light"),
-    DARK("dark", "Dark"),
-    DIM("dim", "Dim"),
-    DUSK("dusk", "Dusk"),
+enum class Theme(val key: String, val title: Int) {
+    SYSTEM("system", R.string.theme_system),
+    LIGHT("light", R.string.theme_light),
+    DARK("dark", R.string.theme_dark),
+    DIM("dim", R.string.theme_dim),
+    DUSK("dusk", R.string.theme_dusk),
     ;
 
     /** The theme whose colours are on screen: System shows Light or Dark. */
     fun shown(systemDark: Boolean): Theme = if (this == SYSTEM) (if (systemDark) DARK else LIGHT) else this
-
-    /** "Dusk", or "System (Dark)", so the name never depends on colour alone. */
-    fun displayName(systemDark: Boolean): String = if (this == SYSTEM) "System (${shown(systemDark).title})" else title
 
     /** The next theme for the theme button, as LeanMark cycles them. */
     val next: Theme get() = entries[(ordinal + 1) % entries.size]
