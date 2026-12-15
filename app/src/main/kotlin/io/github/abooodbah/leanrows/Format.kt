@@ -127,6 +127,9 @@ enum class SeparatorOrigin {
 
     /** The first line of the file is `sep=` and the separator. */
     SEP_LINE,
+
+    /** Chosen in More > Separator. */
+    CHOSEN,
 }
 
 /** The format a text file is read with, and how its separator was decided (null for lines). */

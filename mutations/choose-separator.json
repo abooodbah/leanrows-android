@@ -1,0 +1,44 @@
+[
+  {
+    "name": "The chosen separator is not used",
+    "suite": "device",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/MainActivity.kt",
+    "old": "Table(current.table.source, format.withSeparator(separator))",
+    "new": "Table(current.table.source, format)"
+  },
+  {
+    "name": "Choosing the separator in use reads the file again",
+    "suite": "device",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/MainActivity.kt",
+    "old": "if (format.separator == null || format.separator == separator) return",
+    "new": "if (format.separator == null) return"
+  },
+  {
+    "name": "The status does not say the separator was chosen",
+    "suite": "device",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/MainActivity.kt",
+    "old": "SeparatorOrigin.CHOSEN -> say(R.string.status_separator_chosen, name)",
+    "new": "SeparatorOrigin.CHOSEN -> say(R.string.status_separator_detected, name)"
+  },
+  {
+    "name": "Lines and sheets can choose a separator",
+    "suite": "device",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/MainActivity.kt",
+    "old": "document.workbook == null && document.table.format.separator != null",
+    "new": "true"
+  },
+  {
+    "name": "The source is closed when the separator changes",
+    "suite": "device",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/MainActivity.kt",
+    "old": "current.keepSource = true",
+    "new": "current.keepSource = false"
+  },
+  {
+    "name": "The separator in use is not checked",
+    "suite": "device",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/MainActivity.kt",
+    "old": ".setSingleChoiceItems(labels, current.ordinal)",
+    "new": ".setSingleChoiceItems(labels, 0)"
+  }
+]
