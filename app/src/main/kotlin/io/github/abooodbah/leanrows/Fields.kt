@@ -77,7 +77,7 @@ object CellText {
      * characters become \u{NN}, so nothing hidden or misleading reaches the
      * screen. Text past [Fields.MAX_CELL_CHARS] is cut and marked.
      */
-    fun decode(bytes: ByteArray, start: Int, length: Int, truncated: Boolean): String {
+    fun decode(bytes: ByteArray, start: Int, length: Int, truncated: Boolean, encoding: TextEncoding = TextEncoding.UTF8): String {
         val out = StringBuilder(minOf(length, Fields.MAX_CELL_CHARS) + 4)
         var cut = truncated
         var index = start

@@ -181,9 +181,13 @@ class TableTest {
     }
 
     @Test
-    fun invalidUtf8IsShownAsByteEscapes() = Viewer.view("file/desktop/inline-invalid-utf8.log").use { viewer ->
+    fun invalidUtf8IsShownAsByteEscapes() = Viewer.view("file/desktop/inline-utf8-bad-byte.csv").use { viewer ->
         viewer.waitForScan()
-        assertEquals("Row 2: bad\\xFFtail", viewer.rowText(1))
+        // One UTF-8 character keeps the file UTF-8, as on the desktop since
+        // 0.8.0, so its bad byte shows as an escape and no encoding is named.
+        assertEquals("Row 1: caf\u00E9, ok", viewer.rowText(0))
+        assertEquals("Row 2: bad\\xFF, x", viewer.rowText(1))
+        assertEquals("2 rows · CSV", viewer.onActivity { it.statusForTest })
     }
 
     @Test

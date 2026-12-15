@@ -8,7 +8,7 @@ import java.io.IOException
  * on. JSON Lines and text have no separator: one record per line, shown as
  * one cell.
  */
-data class Format(val kind: Kind, val separator: Separator?) {
+data class Format(val kind: Kind, val separator: Separator?, val encoding: TextEncoding = TextEncoding.UTF8) {
     enum class Kind(
         /** The kind's own separator: comma for CSV, tab for TSV, none for lines. */
         val separator: Separator?,
@@ -29,7 +29,10 @@ data class Format(val kind: Kind, val separator: Separator?) {
     val delimiter: Byte? = separator?.byte
 
     /** This kind of file read with [separator] instead. */
-    fun withSeparator(separator: Separator): Format = if (kind.separator == null) this else Format(kind, separator)
+    fun withSeparator(separator: Separator): Format = if (kind.separator == null) this else copy(separator = separator)
+
+    /** This file read in [encoding] instead. */
+    fun withEncoding(encoding: TextEncoding): Format = copy(encoding = encoding)
 
     companion object {
         const val QUOTE: Byte = '"'.code.toByte()

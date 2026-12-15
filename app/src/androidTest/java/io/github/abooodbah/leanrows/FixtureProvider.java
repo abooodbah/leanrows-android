@@ -27,8 +27,8 @@ import java.util.concurrent.ConcurrentHashMap;
  *   <li>SOURCE "desktop" is a file copied from the desktop repository;
  *       "generated" is written by the desktop's fixture script (through its
  *       port, DesktopFixtures); "xlsx" and "xlsx-hostile" are the workbooks
- *       written by tools/xlsx-fixtures/make.py; "sort" and "separator" are
- *       written here for sorting and separator detection.
+ *       written by tools/xlsx-fixtures/make.py; "sort", "separator" and "encoding" are
+ *       written here for sorting, separator detection and Windows-1252 text.
  * </ul>
  *
  * <p>Java, not Kotlin: Android starts this provider in the test package's own
@@ -166,6 +166,27 @@ public final class FixtureProvider extends ContentProvider {
         out.write(text.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
     }
 
+    /**
+     * "encoding/windows-1252-N.csv": a header and N rows "id;Zurich id;EUR 12,cc"
+     * written in Windows-1252, with u-umlaut (0xFC) and the euro sign (0x80),
+     * separated by semicolons with a decimal comma.
+     */
+    private static void windows1252(int rows, OutputStream out) throws IOException {
+        StringBuilder text = new StringBuilder(1 << 16);
+        text.append("id;city;amount\n");
+        for (int row = 0; row < rows; row++) {
+            int cents = row % 100;
+            // U+00FC and U+0080 are written as the single bytes 0xFC and 0x80.
+            text.append(row).append(";Z\u00FCrich ").append(row).append(";\u0080 12,")
+                .append(cents < 10 ? "0" : "").append(cents).append('\n');
+            if (text.length() >= 1 << 16) {
+                out.write(text.toString().getBytes(java.nio.charset.StandardCharsets.ISO_8859_1));
+                text.setLength(0);
+            }
+        }
+        out.write(text.toString().getBytes(java.nio.charset.StandardCharsets.ISO_8859_1));
+    }
+
     /** "written": how many bytes the last pipe for the path arg delivered, or -1 while it runs. */
     @Override
     public Bundle call(String method, String arg, Bundle extras) {
@@ -201,6 +222,15 @@ public final class FixtureProvider extends ContentProvider {
         }
         if ("separator".equals(source) && name.startsWith("semicolon-") && name.endsWith(".csv")) {
             semicolons(Integer.parseInt(name.substring(10, name.length() - 4)), out);
+            return;
+        }
+        if ("encoding".equals(source) && name.startsWith("windows-1252-") && name.endsWith(".csv")) {
+            windows1252(Integer.parseInt(name.substring(13, name.length() - 4)), out);
+            return;
+        }
+        if ("encoding".equals(source) && "malformed-1252.csv".equals(name)) {
+            // Windows-1252 e-acute (0xE9); the quote opened in row 3 never closes.
+            out.write("id;note\n1;caf\u00E9\n2;\"open \u00E9\n3;three\n".getBytes(java.nio.charset.StandardCharsets.ISO_8859_1));
             return;
         }
         if ("separator".equals(source) && "malformed-semicolon.csv".equals(name)) {
