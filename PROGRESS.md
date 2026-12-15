@@ -250,6 +250,12 @@ Zoom did not exist before 0.2.0; it is measured with the settings sheet.
   tab. The status line names a separator that is not the comma, and whether
   it was detected or came from the `sep=` line. `Format` carries the
   separator, so the scanner, Find, Copy row and sorting use it unchanged.
+- More > Separator (#45), as in desktop 0.8.0: comma, semicolon, tab or
+  pipe for an open CSV or TSV file, with the one in use checked. The file
+  is read again in place with that separator, from the source already
+  open, and is not changed; the status line says "(chosen)". Text lines
+  and sheets have no separator, so the item is greyed for them. Turning
+  the phone keeps the choice.
 
 0.3.0, released 2026-11-18 (tag v0.3.0, GitHub release with the APK, the
 bundle and their `.sha256` files); after it, the Play description (#37)
@@ -348,7 +354,6 @@ and the README, site and screenshots (#38):
 
 ## In progress
 
-- Step 7, More > Separator (branch `ccr-48c57e88-pl43xg-choose-separator`).
 - Step 8, Windows-1252 text (branch `ccr-48c57e88-pl43xg-windows-1252`).
 
 ## Remaining
@@ -450,6 +455,28 @@ release workflow check (#33, by hand). The tables are in the pull requests.
   (#44). The desktop always has a file name.
 
 ## Measured numbers
+
+Separators (#44), main against the branch, budgets job on the API 34
+emulator, 7 alternating rounds, median and range (run 49590982860).
+Choosing the format reads the first 64 KiB and runs the detection; the
+two large comma files were not drawn later:
+
+| Measure | main | #44 |
+| --- | ---: | ---: |
+| Release APK, all ABIs (bytes) | 227,884 | 232,140 |
+| Cold start to first frame, weather-stations.csv (ms, median of 9) | 799 | 833 |
+| Cold start to rows drawn, weather-stations.csv (ms, median of 9) | 1,100 | 1,077 |
+| large-multiline.csv drawn (ms) | 1,182 (1,081 to 1,293) | 1,112 (1,048 to 1,278) |
+| shuffled-1000000.csv drawn (ms) | 1,137 (1,048 to 1,464) | 1,090 (1,016 to 1,195) |
+| giant-record.csv drawn (ms) | 1,668 (1,556 to 1,747) | 1,759 (1,688 to 1,884) |
+| Choosing the format, large-multiline.csv (us) | NA | 22,879 (7,382 to 25,264) |
+| Choosing the format, shuffled-1000000.csv (us) | NA | 6,220 (3,730 to 12,742) |
+| Indexing large-multiline.csv (ms) | 169 (141 to 254) | 185 (163 to 240) |
+| PSS after large-multiline.csv (KB) | 26,249 | 26,293 |
+| Janky frames over 10 swipes, share (software GPU) | 78.95% | 79.49% |
+| Find next, no match, large-multiline.csv (ms) | 447 | 433 |
+| Find previous, no match, large-multiline.csv (ms) | 205 | 214 |
+| Sort 1,000,001 rows, text (ms) | 1,407 | 1,490 |
 
 The byte order mark (#42), main against the branch, budgets job on the
 API 34 emulator, 7 alternating rounds, median and range (run 49559447214).
