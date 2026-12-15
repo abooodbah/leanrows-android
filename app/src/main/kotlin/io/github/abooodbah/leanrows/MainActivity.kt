@@ -9,6 +9,7 @@ import android.content.ClipboardManager
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.content.res.Configuration
+import android.content.res.Resources
 import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.os.Build
@@ -72,6 +73,9 @@ class MainActivity : Activity() {
     private var zoom = Zoom.DEFAULT
     private var palette = Palette.LIGHT
     private var settingsSheet: Dialog? = null
+
+    /** The interface text, in the language the app shows. */
+    private lateinit var words: Resources
 
     /**
      * The colours the window and the system bars have now. At start they are
@@ -198,6 +202,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         created = SystemClock.uptimeMillis()
+        words = resources
         setContentView(R.layout.activity_main)
         val inflated = SystemClock.uptimeMillis()
         root = findViewById(R.id.root)
@@ -217,7 +222,7 @@ class MainActivity : Activity() {
         chosenTheme = saved.theme
         zoom = saved.zoom
         palette = Palette.of(chosenTheme, systemDark())
-        style = TableStyle(this, palette, zoom)
+        style = TableStyle(this, palette, zoom, columnNames())
         val settingsRead = SystemClock.uptimeMillis()
         applyTheme()
         val themed = SystemClock.uptimeMillis()
@@ -244,6 +249,7 @@ class MainActivity : Activity() {
         findViewById<Button>(R.id.find).setOnClickListener { showFindBar() }
         findViewById<Button>(R.id.more).setOnClickListener { showMore(it) }
         sortCancel.setOnClickListener { document?.let { cancelSort(it) } }
+        header.contentDescription = say(R.string.header_description)
         header.listener = object : HeaderView.Listener {
             override fun tapped(column: Int) = headerTapped(column)
             override fun longPressed(column: Int) = showColumnMenu(column)
@@ -262,7 +268,7 @@ class MainActivity : Activity() {
         }
 
         Sources.clean(cacheDir)
-        if (!openFrom(intent)) showMessage(getString(R.string.empty), showOpen = true)
+        if (!openFrom(intent)) showMessage(say(R.string.empty), showOpen = true)
         // scripts/measure.sh prints this line: where the start spends its time.
         val steps = "process start to create ${created - android.os.Process.getStartUptimeMillis()} ms, layout ${inflated - created} ms, " +
             "settings ${settingsRead - inflated} ms, theme ${themed - settingsRead} ms, rest ${SystemClock.uptimeMillis() - themed} ms"
@@ -335,18 +341,18 @@ class MainActivity : Activity() {
     private fun open(uri: Uri, type: String?) {
         // A file:// URI would be read with this app's own access, not a grant.
         if (uri.scheme != "content") {
-            showMessage("LeanRows opens files that another app shares with it, or that you pick with Open.", showOpen = true)
+            showMessage(say(R.string.open_not_shared), showOpen = true)
             return
         }
         val opening = begin()
-        title.text = uri.lastPathSegment ?: getString(R.string.app_name)
-        status.text = "Opening…"
+        title.text = uri.lastPathSegment ?: say(R.string.app_name)
+        status.text = say(R.string.status_opening)
         val cacheDir = cacheDir
         Thread {
             val result = try {
                 Sources.open(contentResolver, uri, cacheDir, { generation.get() != opening }) { copied ->
                     main.post {
-                        if (generation.get() == opening) status.text = "Copying the file from the app that shared it: ${megabytes(copied)}"
+                        if (generation.get() == opening) status.text = say(R.string.status_copying, megabytes(copied))
                     }
                 }
             } catch (error: Exception) {
@@ -390,7 +396,7 @@ class MainActivity : Activity() {
      */
     private fun showSheet(name: String, workbook: Workbook, index: Int, opening: Int) {
         val sheet = workbook.book.sheets[index]
-        main.post { if (generation.get() == opening) status.text = "Reading sheet ${sheet.name}…" }
+        main.post { if (generation.get() == opening) status.text = say(R.string.status_reading_sheet, sheet.name) }
         val folder = File(cacheDir, "sheets").apply { mkdirs() }
         val cancelled = { generation.get() != opening }
         val source = try {
@@ -400,7 +406,7 @@ class MainActivity : Activity() {
                 val written = FileOutputStream(file).use { output ->
                     workbook.book.writeCsv(index, SpaceCheck(output, folder), cancelled) { rows ->
                         main.post {
-                            if (generation.get() == opening) status.text = "Reading sheet ${sheet.name}: ${numbers.format(rows)} rows so far"
+                            if (generation.get() == opening) status.text = say(R.string.status_reading_sheet_rows, sheet.name, numbers.format(rows))
                         }
                     }
                 }
@@ -457,9 +463,9 @@ class MainActivity : Activity() {
         val workbook = document.workbook ?: return
         val names = workbook.book.sheets.map { it.name }.toTypedArray()
         dialogForTest = AlertDialog.Builder(dialogContext())
-            .setTitle("Sheet")
+            .setTitle(say(R.string.sheet))
             .setItems(names) { _, which -> if (which != document.sheet) switchSheet(document, which) }
-            .setNegativeButton(R.string.close, null)
+            .setNegativeButton(say(R.string.close), null)
             .show()
     }
 
@@ -475,7 +481,7 @@ class MainActivity : Activity() {
         val opening = begin()
         val bytes = text.toByteArray(Charsets.UTF_8)
         val format = Format.infer(null, type, bytes.copyOf(minOf(bytes.size, 4096)))
-        show("Shared text", Table(ByteArraySource(bytes), format), null, opening)
+        show(say(R.string.shared_text), Table(ByteArraySource(bytes), format), null, opening)
     }
 
     /** Stops work on the current file and returns the new generation. */
@@ -583,21 +589,18 @@ class MainActivity : Activity() {
     private fun readFailed(document: Document, error: IOException) {
         if (!document.current) return
         Log.w(TAG, "read failed", error)
-        status.text = "LeanRows could not read these rows: ${error.message}. The file may have changed. Open it again."
+        status.text = say(R.string.read_rows_failed, error.message.orEmpty())
     }
 
     private fun openFailed(error: Exception) {
         Log.w(TAG, "open failed", error)
         val text = when (error) {
-            is NotEnoughSpace ->
-                "There is not enough free space to open this file. The app that shared it sends it as a " +
-                    "stream, which LeanRows has to copy before it can show it."
-            is FileNotFoundException, is SecurityException ->
-                "LeanRows could not open this file. The app that shared it may no longer allow reading it."
+            is NotEnoughSpace -> say(R.string.open_no_space)
+            is FileNotFoundException, is SecurityException -> say(R.string.open_not_allowed)
             is XlsxException -> error.message.orEmpty()
-            else -> "LeanRows could not read this file: ${error.message}"
+            else -> say(R.string.open_failed, error.message.orEmpty())
         }
-        title.text = getString(R.string.app_name)
+        title.text = say(R.string.app_name)
         status.text = ""
         showMessage(text, showOpen = true)
     }
@@ -618,29 +621,29 @@ class MainActivity : Activity() {
         val parts = mutableListOf<String>()
         val rows = if (document.order != null) table.rowCount else maxOf(table.rowCount, document.shownRows)
         parts += when {
-            table.scanned -> if (rows == 1L) "1 row" else "${numbers.format(rows)} rows"
-            else -> "Indexing: ${numbers.format(rows)} rows so far"
+            table.scanned -> if (rows == 1L) say(R.string.status_one_row) else say(R.string.status_rows, numbers.format(rows))
+            else -> say(R.string.status_indexing, numbers.format(rows))
         }
         val workbook = document.workbook
-        parts += if (workbook != null) "Excel, sheet ${workbook.book.sheets[document.sheet].name}" else when (table.format) {
-            Format.CSV -> "CSV"
-            Format.TSV -> "TSV"
-            Format.JSONL -> "JSON Lines"
-            Format.LOG -> "text lines"
+        parts += if (workbook != null) say(R.string.status_sheet, workbook.book.sheets[document.sheet].name) else when (table.format) {
+            Format.CSV -> say(R.string.format_csv)
+            Format.TSV -> say(R.string.format_tsv)
+            Format.JSONL -> say(R.string.format_jsonl)
+            Format.LOG -> say(R.string.format_text)
         }
-        document.order?.let { parts += "sorted by " + describe(document, it.request) }
+        document.order?.let { parts += say(R.string.status_sorted_by, describe(document, it.request)) }
         when (val hidden = document.state.columns.hiddenCount) {
             0 -> Unit
-            1 -> parts += "1 column hidden"
-            else -> parts += "$hidden columns hidden"
+            1 -> parts += say(R.string.status_one_hidden)
+            else -> parts += say(R.string.status_many_hidden, numbers.format(hidden))
         }
         var text = parts.joinToString(" · ")
-        if (table.scanned && rows == 0L) text = "The file is empty · " + parts.last()
+        if (table.scanned && rows == 0L) text = say(R.string.status_empty_file) + " · " + parts.last()
         if (document.sorting != null) text = document.sortProgress
         document.sortNote?.let { text += "\n" + it }
         document.columnNote?.let { text += "\n" + it }
-        if (table.unterminatedQuote) text += "\nThe file ends inside a quoted field, so the last row runs to the end of the file."
-        document.scanError?.let { text += "\nReading stopped early: ${it.message}" }
+        if (table.unterminatedQuote) text += "\n" + say(R.string.status_unterminated_quote)
+        document.scanError?.let { text += "\n" + say(R.string.status_reading_stopped, it.message.orEmpty()) }
         status.text = text
     }
 
@@ -653,7 +656,7 @@ class MainActivity : Activity() {
             @Suppress("DEPRECATION")
             startActivityForResult(pick, REQUEST_OPEN)
         } catch (error: ActivityNotFoundException) {
-            status.text = "This device has no file picker."
+            status.text = say(R.string.no_file_picker)
         }
     }
 
@@ -677,14 +680,14 @@ class MainActivity : Activity() {
         if (rows == 0L) return
         val field = EditText(dialogContext()).apply {
             inputType = InputType.TYPE_CLASS_NUMBER
-            hint = "1 to ${numbers.format(rows)}"
+            hint = say(R.string.go_to_row_hint, numbers.format(rows))
             setSingleLine()
         }
         val dialog = AlertDialog.Builder(dialogContext())
-            .setTitle(R.string.go_to_row)
+            .setTitle(say(R.string.go_to_row))
             .setView(field)
-            .setPositiveButton("Go", null)
-            .setNegativeButton(R.string.close, null)
+            .setPositiveButton(say(R.string.go), null)
+            .setNegativeButton(say(R.string.close), null)
             .create()
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
@@ -692,9 +695,9 @@ class MainActivity : Activity() {
                 val available = maxOf(document.table.rowCount, document.shownRows)
                 if (number == null || number < 1 || number > available) {
                     field.error = if (document.table.scanned) {
-                        "Enter a row from 1 to ${numbers.format(available)}."
+                        say(R.string.go_to_row_range, numbers.format(available))
                     } else {
-                        "Rows 1 to ${numbers.format(available)} are indexed so far."
+                        say(R.string.go_to_row_indexed, numbers.format(available))
                     }
                 } else {
                     dialog.dismiss()
@@ -713,7 +716,7 @@ class MainActivity : Activity() {
         val position = try {
             document.order?.rankOf(row) ?: row
         } catch (error: IOException) {
-            status.text = "LeanRows could not read the sorted order: ${error.message}"
+            status.text = say(R.string.sorted_order_failed, error.message.orEmpty())
             return
         }
         scrollTo(position)
@@ -722,9 +725,9 @@ class MainActivity : Activity() {
     private fun showCell(row: RowView) {
         val (column, text) = row.cellAtLastTouch() ?: return
         val document = document ?: return
-        val name = document.state.columns.titles.getOrElse(column) { "Column ${column + 1}" }
+        val name = document.state.columns.titles.getOrElse(column) { say(R.string.data_column, column + 1) }
         val body = TextView(dialogContext()).apply {
-            this.text = text.ifEmpty { "(empty)" }
+            this.text = text.ifEmpty { say(R.string.cell_empty) }
             setTextIsSelectable(true)
             setTextColor(palette.textPrimary)
             textSize = 15f
@@ -732,17 +735,17 @@ class MainActivity : Activity() {
             setPadding(padding, padding / 2, padding, 0)
         }
         dialogForTest = AlertDialog.Builder(dialogContext())
-            .setTitle("Row ${row.number.toLongOrNull()?.let { numbers.format(it) } ?: row.number}, $name")
+            .setTitle(say(R.string.cell_title, row.number.toLongOrNull()?.let { numbers.format(it) } ?: row.number, name))
             .setView(body)
-            .setPositiveButton(R.string.copy) { _, _ ->
+            .setPositiveButton(say(R.string.copy)) { _, _ ->
                 getSystemService(ClipboardManager::class.java)
-                    .setPrimaryClip(ClipData.newPlainText("$name, row ${row.number}", text))
+                    .setPrimaryClip(ClipData.newPlainText(say(R.string.clip_cell, name, row.number), text))
             }
-            .setNeutralButton(R.string.copy_row) { _, _ ->
+            .setNeutralButton(say(R.string.copy_row)) { _, _ ->
                 getSystemService(ClipboardManager::class.java)
-                    .setPrimaryClip(ClipData.newPlainText("Row ${row.number}", row.copyText()))
+                    .setPrimaryClip(ClipData.newPlainText(say(R.string.accessible_row, row.number), row.copyText()))
             }
-            .setNegativeButton(R.string.close, null)
+            .setNegativeButton(say(R.string.close), null)
             .show()
     }
 
@@ -773,7 +776,7 @@ class MainActivity : Activity() {
         val document = document ?: return
         val text = findText.text.toString()
         if (text.isEmpty()) {
-            status.text = "Enter text to find."
+            status.text = say(R.string.find_empty)
             return
         }
         val exact = matchCase.isChecked
@@ -790,7 +793,7 @@ class MainActivity : Activity() {
         }
         val search = document.findGeneration.incrementAndGet()
         document.columnNote = null
-        status.text = "Finding “$text”…"
+        status.text = say(R.string.find_searching, text)
         val started = SystemClock.uptimeMillis()
         document.findThread.execute {
             val stale = { !document.current || document.findGeneration.get() != search || document.order !== order }
@@ -802,7 +805,7 @@ class MainActivity : Activity() {
                     document.finder.previous(text, exact, from, stale)
                 }.also { hit -> if (hit != null) position = order?.rankOf(hit.row) ?: hit.row }
             } catch (error: IOException) {
-                main.post { if (!stale()) status.text = "Find stopped: ${error.message}" }
+                main.post { if (!stale()) status.text = say(R.string.find_stopped, error.message.orEmpty()) }
                 return@execute
             }
             // scripts/measure.sh reads this line.
@@ -813,18 +816,18 @@ class MainActivity : Activity() {
                 val hidden = document.state.columns.hiddenCount > 0
                 if (hit == null) {
                     updateStatus(document)
-                    status.text = "No row contains “$text”." + (if (exact) " Case must match." else "") +
-                        if (hidden) " Hidden columns are searched too." else ""
+                    status.text = say(R.string.find_none, text) + (if (exact) say(R.string.find_none_case) else "") +
+                        if (hidden) say(R.string.find_none_hidden) else ""
                 } else {
                     document.lastHitRow = hit.row
                     scrollTo(position)
                     val wrapped = when {
                         !hit.wrapped -> ""
-                        forward -> ", from the top"
-                        else -> ", from the bottom"
+                        forward -> say(R.string.find_from_top)
+                        else -> say(R.string.find_from_bottom)
                     }
-                    status.text = "“$text” in row ${numbers.format(hit.row + 1)}$wrapped" +
-                        if (hidden) " · hidden columns are searched too" else ""
+                    status.text = say(R.string.find_match, text, numbers.format(hit.row + 1)) + wrapped +
+                        if (hidden) say(R.string.find_match_hidden) else ""
                 }
             }
         }
@@ -855,10 +858,10 @@ class MainActivity : Activity() {
         val document = document ?: return
         val popup = PopupMenu(menuContext(), header)
         if (column >= 0) addSortItems(popup)
-        popup.menu.add(0, R.id.restore_order, 0, R.string.restore_order).isEnabled = document.order != null
+        popup.menu.add(0, R.id.restore_order, 0, say(R.string.restore_order)).isEnabled = document.order != null
         val columns = document.state.columns
-        if (column >= 0) popup.menu.add(0, R.id.hide_column, 0, R.string.hide_column).isEnabled = columns.canHide(column)
-        popup.menu.add(0, R.id.show_all_columns, 0, R.string.show_all_columns).isEnabled = columns.hiddenCount > 0
+        if (column >= 0) popup.menu.add(0, R.id.hide_column, 0, say(R.string.hide_column)).isEnabled = columns.canHide(column)
+        popup.menu.add(0, R.id.show_all_columns, 0, say(R.string.show_all_columns)).isEnabled = columns.hiddenCount > 0
         showPopup(popup, document, column)
     }
 
@@ -866,15 +869,15 @@ class MainActivity : Activity() {
         val document = document
         val popup = PopupMenu(menuContext(), anchor)
         if (document != null) {
-            popup.menu.add(0, R.id.go_to, 0, R.string.go_to_row)
-            popup.menu.add(0, R.id.sort_by, 0, R.string.sort_by)
+            popup.menu.add(0, R.id.go_to, 0, say(R.string.go_to_row))
+            popup.menu.add(0, R.id.sort_by, 0, say(R.string.sort_by))
             val column = (document.sorting ?: document.order?.request)?.column
             if (column != null) addSortItems(popup)
-            popup.menu.add(0, R.id.restore_order, 0, R.string.restore_order).isEnabled = document.order != null
-            popup.menu.add(0, R.id.cancel_sort, 0, R.string.cancel_sort).isEnabled = document.sorting != null
+            popup.menu.add(0, R.id.restore_order, 0, say(R.string.restore_order)).isEnabled = document.order != null
+            popup.menu.add(0, R.id.cancel_sort, 0, say(R.string.cancel_sort)).isEnabled = document.sorting != null
             val columns = document.state.columns
-            popup.menu.add(0, R.id.hide_column, 0, R.string.hide_column_choose).isEnabled = columns.shown.any(columns::canHide)
-            popup.menu.add(0, R.id.show_all_columns, 0, R.string.show_all_columns).isEnabled = columns.hiddenCount > 0
+            popup.menu.add(0, R.id.hide_column, 0, say(R.string.hide_column_choose)).isEnabled = columns.shown.any(columns::canHide)
+            popup.menu.add(0, R.id.show_all_columns, 0, say(R.string.show_all_columns)).isEnabled = columns.hiddenCount > 0
         }
         showPopup(popup, document, column = -1)
     }
@@ -885,7 +888,7 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun sortItemTitle(id: Int) = getString(
+    private fun sortItemTitle(id: Int) = say(
         when (id) {
             R.id.sort_text_ascending -> R.string.sort_text_ascending
             R.id.sort_text_descending -> R.string.sort_text_descending
@@ -921,18 +924,18 @@ class MainActivity : Activity() {
     private fun askForSortColumn(document: Document) {
         val titles = document.state.columns.titles.toTypedArray()
         dialogForTest = AlertDialog.Builder(dialogContext())
-            .setTitle(R.string.sort_by)
+            .setTitle(say(R.string.sort_by))
             .setItems(titles) { _, which -> headerTapped(which) }
-            .setNegativeButton(R.string.close, null)
+            .setNegativeButton(say(R.string.close), null)
             .show()
     }
 
     /** "Column 3, text, ascending", or "Column 3 (hidden), text, ascending". */
     private fun describe(document: Document, request: SortRequest): String {
-        val title = document.state.columns.titles.getOrElse(request.column) { "Column ${request.column + 1}" }
-        val marker = if (document.state.columns.isHidden(request.column)) " (hidden)" else ""
-        val mode = if (request.mode == SortMode.TEXT) "text" else "numbers"
-        return "$title$marker, $mode, " + if (request.descending) "descending" else "ascending"
+        val title = document.state.columns.titles.getOrElse(request.column) { say(R.string.data_column, request.column + 1) }
+        val marker = if (document.state.columns.isHidden(request.column)) say(R.string.sort_hidden_marker) else ""
+        val mode = say(if (request.mode == SortMode.TEXT) R.string.sort_mode_text else R.string.sort_mode_numbers)
+        return say(R.string.sort_description, title, marker, mode, say(if (request.descending) R.string.sort_descending else R.string.sort_ascending))
     }
 
     // Hiding columns
@@ -942,9 +945,9 @@ class MainActivity : Activity() {
         val columns = document.state.columns
         val shown = columns.shown
         dialogForTest = AlertDialog.Builder(dialogContext())
-            .setTitle(R.string.hide_column)
+            .setTitle(say(R.string.hide_column))
             .setItems(shown.map { columns.titles[it] }.toTypedArray()) { _, which -> hideColumn(document, shown[which]) }
-            .setNegativeButton(R.string.close, null)
+            .setNegativeButton(say(R.string.close), null)
             .show()
     }
 
@@ -957,16 +960,16 @@ class MainActivity : Activity() {
         val columns = document.state.columns
         if (!columns.hide(column)) {
             document.columnNote = when {
-                column !in columns.titles.indices -> "Only data columns can be hidden."
-                columns.isHidden(column) -> "That column is already hidden."
-                else -> "The last shown column cannot be hidden."
+                column !in columns.titles.indices -> say(R.string.column_only_data)
+                columns.isHidden(column) -> say(R.string.column_already_hidden)
+                else -> say(R.string.column_last_shown)
             }
             updateStatus(document)
             return
         }
         relayout(document)
         val sortedByIt = document.order?.request?.column == column
-        document.columnNote = "Hid ${columns.titles[column]} from the view. The file is unchanged." + if (sortedByIt) " Rows stay sorted by it." else ""
+        document.columnNote = say(R.string.column_hid, columns.titles[column]) + if (sortedByIt) say(R.string.column_hid_sorted) else ""
         updateStatus(document)
     }
 
@@ -975,9 +978,9 @@ class MainActivity : Activity() {
         val columns = document.state.columns
         document.columnNote = if (columns.showAll()) {
             relayout(document)
-            "Showing all ${numbers.format(columns.titles.size)} columns."
+            say(R.string.column_showing_all, numbers.format(columns.titles.size))
         } else {
-            "Every column is shown."
+            say(R.string.column_all_shown)
         }
         updateStatus(document)
     }
@@ -985,7 +988,7 @@ class MainActivity : Activity() {
     private fun sort(document: Document, request: SortRequest) {
         if (this.document !== document) return
         if (document.workbook != null) {
-            status.text = getString(R.string.no_sort_xlsx)
+            status.text = say(R.string.no_sort_xlsx)
             return
         }
         if (request.column >= document.state.columns.titles.size) return
@@ -1001,7 +1004,7 @@ class MainActivity : Activity() {
         document.sorting = request
         document.sortNote = null
         document.columnNote = null
-        document.sortProgress = "Sorting by ${describe(document, request)}…"
+        document.sortProgress = say(R.string.sort_starting, describe(document, request))
         sortCancel.visibility = View.VISIBLE
         updateStatus(document)
         val started = SystemClock.uptimeMillis()
@@ -1018,13 +1021,13 @@ class MainActivity : Activity() {
                         shown = now
                         val percent = if (total > 0) done * 100 / total else 0
                         val step = when (phase) {
-                            SortPhase.READING -> "$percent% read"
-                            SortPhase.MERGING -> "merging, $percent%"
-                            SortPhase.FINISHING -> "finishing, $percent%"
+                            SortPhase.READING -> say(R.string.sort_phase_reading, percent)
+                            SortPhase.MERGING -> say(R.string.sort_phase_merging, percent)
+                            SortPhase.FINISHING -> say(R.string.sort_phase_finishing, percent)
                         }
                         main.post {
                             if (!cancelled()) {
-                                document.sortProgress = "Sorting by ${describe(document, request)}: $step"
+                                document.sortProgress = say(R.string.sort_progress, describe(document, request), step)
                                 updateStatus(document)
                             }
                         }
@@ -1034,7 +1037,7 @@ class MainActivity : Activity() {
                 return@execute
             } catch (error: Exception) {
                 Log.w(TAG, "sort failed", error)
-                main.post { if (!cancelled()) sortEnded(document, null, "Sort failed: ${error.message}") }
+                main.post { if (!cancelled()) sortEnded(document, null, say(R.string.sort_failed, error.message.orEmpty())) }
                 return@execute
             }
             // scripts/measure.sh reads this line.
@@ -1057,7 +1060,7 @@ class MainActivity : Activity() {
     private fun cancelSort(document: Document) {
         if (document.sorting == null) return
         document.sortGeneration.incrementAndGet()
-        sortEnded(document, null, "Sort cancelled. The order you had is kept.")
+        sortEnded(document, null, say(R.string.sort_cancelled))
     }
 
     private fun restoreOrder(document: Document) {
@@ -1139,9 +1142,9 @@ class MainActivity : Activity() {
         findViewById<ImageButton>(R.id.settings).setImageDrawable(SlidersDrawable(dp(20), palette.link))
         val (left, right) = Palette.dot(chosenTheme)
         themeButton.setImageDrawable(DotDrawable(left, right, dp(14), dp(1).toFloat().coerceAtLeast(1f)))
-        val name = chosenTheme.displayName(systemDark())
-        themeButton.contentDescription = "Theme: $name. Activate to change theme."
-        themeButton.tooltipText = "Theme: $name"
+        val name = themeName(chosenTheme)
+        themeButton.contentDescription = say(R.string.theme_accessible, name)
+        themeButton.tooltipText = say(R.string.theme_tooltip, name)
         if (windowPalette == null) windowPalette = Palette.of(Theme.SYSTEM, systemDark())
         if (palette != windowPalette) {
             windowPalette = palette
@@ -1218,7 +1221,7 @@ class MainActivity : Activity() {
         }
         header.requestLayout()
         header.invalidate()
-        settingsSheet?.findViewById<TextView>(R.id.zoom_value)?.text = "${Zoom.percent(zoom)}%"
+        settingsSheet?.findViewById<TextView>(R.id.zoom_value)?.text = say(R.string.zoom_percent, Zoom.percent(zoom))
         Choreographer.getInstance().postFrameCallback {
             // scripts/measure.sh reads this line.
             Log.i(TAG, "zoom ${Zoom.percent(zoom)}% applied in ${SystemClock.uptimeMillis() - started} ms")
@@ -1252,7 +1255,7 @@ class MainActivity : Activity() {
         choices.setOnCheckedChangeListener { _, checked ->
             themeChoices.firstOrNull { it.first == checked }?.let { (_, chosen) -> if (chosen != chosenTheme) chooseTheme(chosen) }
         }
-        sheet.findViewById<TextView>(R.id.zoom_value).text = "${Zoom.percent(zoom)}%"
+        sheet.findViewById<TextView>(R.id.zoom_value).text = say(R.string.zoom_percent, Zoom.percent(zoom))
         sheet.findViewById<View>(R.id.zoom_in).setOnClickListener { setZoom(Zoom.step(zoom, 1)) }
         sheet.findViewById<View>(R.id.zoom_out).setOnClickListener { setZoom(Zoom.step(zoom, -1)) }
         sheet.findViewById<View>(R.id.zoom_reset).setOnClickListener { setZoom(Zoom.step(zoom, 0)) }
@@ -1293,7 +1296,31 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun megabytes(bytes: Long) = "${numbers.format(bytes / (1024 * 1024))} MB"
+    private fun megabytes(bytes: Long) = say(R.string.size_megabytes, numbers.format(bytes / (1024 * 1024)))
+
+    /** [id] in the interface language, filled in with [values]. */
+    private fun say(id: Int, vararg values: Any): String = words.getString(id, *values)
+
+    /** "Dusk", or "System (Dark)", so the name never depends on colour alone. */
+    private fun themeName(theme: Theme): String =
+        if (theme == Theme.SYSTEM) say(R.string.theme_system_resolved, say(theme.shown(systemDark()).title)) else say(theme.title)
+
+    /** The table's own column titles in the interface language. */
+    private fun columnNames(): ColumnNames {
+        // A row's description is built on every bind, so its templates are
+        // cut once here instead of formatted each time.
+        val row = words.getString(R.string.accessible_row).split("%1\$s")
+        val cellsTemplate = words.getString(R.string.accessible_row_cells)
+        val cells = cellsTemplate.split("%1\$s", "%2\$s")
+        val inOrder = cells.size == 3 && cellsTemplate.indexOf("%1\$s") < cellsTemplate.indexOf("%2\$s")
+        return ColumnNames(
+            say(R.string.row_column),
+            say(R.string.preview_column),
+            { say(R.string.data_column, it) },
+            { number -> if (row.size == 2) row[0] + number + row[1] else say(R.string.accessible_row, number) },
+            { number, text -> if (inOrder) cells[0] + number + cells[1] + text + cells[2] else say(R.string.accessible_row_cells, number, text) },
+        )
+    }
 
     private fun readFully(source: ByteSource, into: ByteArray) {
         var filled = 0
