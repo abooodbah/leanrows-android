@@ -238,7 +238,6 @@ class LanguageTest {
         }
     }
 
-    /** Settings saved by 0.3.0 have a theme and a zoom and no language: the app follows the phone. */
     /**
      * Settings saved by 0.3.0 have a theme and a zoom but no language, and
      * a name the app does not know is read as System: the app follows the
