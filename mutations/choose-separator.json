@@ -31,14 +31,14 @@
     "name": "The source is closed when the separator changes",
     "suite": "device",
     "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/MainActivity.kt",
-    "old": "current.keepSource = true",
-    "new": "current.keepSource = false"
+    "old": "        if (format.separator == null || format.separator == separator) return\n        current.keepSource = true\n",
+    "new": "        if (format.separator == null || format.separator == separator) return\n        current.keepSource = false\n"
   },
   {
     "name": "The separator in use is not checked",
     "suite": "device",
     "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/MainActivity.kt",
-    "old": ".setSingleChoiceItems(labels, current.ordinal)",
-    "new": ".setSingleChoiceItems(labels, 0)"
+    "old": "            .setTitle(say(R.string.separator))\n            .setSingleChoiceItems(labels, current.ordinal)",
+    "new": "            .setTitle(say(R.string.separator))\n            .setSingleChoiceItems(labels, 0)"
   }
 ]
