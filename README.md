@@ -32,9 +32,25 @@ of sideways panning. A sorted column stays sorted when it is hidden, and the
 status line says so. Find still searches whole rows, hidden columns
 included, and says so while it shows a result.
 
+A CSV file separated by semicolons, tabs or pipes opens in columns, as in
+desktop LeanRows 0.8.0 and with its rules: a first line such as `sep=;`
+decides, or else the first 64 KiB of the file do. The status line names a
+separator other than the comma. More > Separator reads the open file again
+with a comma, semicolon, tab or pipe.
+
+A file that is not UTF-8 is read as Windows-1252, as desktop LeanRows 0.8.0
+does, and the status line names the encoding. More > Encoding reads the open
+file again as UTF-8 or Windows-1252.
+
+The interface is in English, Simplified Chinese and Japanese, as desktop
+LeanRows is since 0.7.0, with the desktop's own Chinese and Japanese text.
+Text that only the Android app has stays in English. The System language
+follows the phone.
+
 The app has LeanMark's five themes (System, Light, Dark, Dim, Dusk), a theme
-button with a coloured dot, and a settings sheet with the theme and the
-table zoom. What changed in each release is in [CHANGELOG.md](CHANGELOG.md),
+button with a coloured dot, and a settings sheet with the theme, the
+table zoom, the language (System, English, 简体中文, 日本語) and the app's
+version. What changed in each release is in [CHANGELOG.md](CHANGELOG.md),
 and the notes for each GitHub release from 0.3.0 on are in
 [docs/releases/](docs/releases/).
 
