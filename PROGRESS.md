@@ -2,7 +2,99 @@
 
 Updated with every merge. The next session starts here.
 
-## Plan for 0.3.0
+## Plan for 0.4.0
+
+Started 2026-12-15. The app is at 0.3.0 (2026-11-18). Since then `main`
+changed only the Play description, the README, the site and the
+screenshots (#37, #38). Work in this order, one pull request per change,
+each merged when CI is green. Tests first: the failing tests go in their
+own commit before the change. The budgets job measures every pull request
+against `main` on the same emulator.
+
+1. This plan.
+2. Budgets: open `large-multiline.csv` (100,001 rows) and the generated
+   1,000,001-row CSV several times on each build, taking turns, and report
+   the median and the range. Separator detection must not make a plain
+   comma file open more slowly, and one run each is too few to tell.
+3. Interface text into string resources. Most of the status line, the
+   dialogs and the messages are written in the Kotlin code. They move to
+   `strings.xml` with no visible change, so later steps add their text there
+   and the translations can cover it.
+4. The app's version in the settings sheet, as desktop 0.8.0 shows it. No
+   update check (see below).
+5. A UTF-8 byte order mark at the start of a file is not data, as in
+   desktop 0.8.0: it no longer shows in the first cell, and a quote right
+   after it opens the first field. Sorting and Find do not see it either.
+6. Separators from desktop 0.8.0 (ADR 0006): a `.csv` file separated by
+   semicolons, tabs or pipes opens in columns. A Kotlin port of the
+   desktop's `separator.rs`, with its rules exactly: a sample of the first
+   64 KiB and at most 256 records, a `sep=` first line decides, the 90% fit
+   rule, the decimal comma tie-break, the comma as the default. The
+   desktop's test cases are ported with their inputs. The status line names
+   a separator that is not the comma, as the desktop's status bar does:
+   "Separator: semicolon (detected)", "(from the sep= line)" or "(chosen)".
+7. More > Separator, from desktop 0.8.0: comma, semicolon, tab or pipe for
+   an open `.csv` or `.tsv` file. The file is read again with that
+   separator; it is not changed.
+8. Windows-1252 text, from desktop 0.8.0: a file whose first 64 KiB are not
+   valid UTF-8 and hold no UTF-8 character of two or more bytes is read as
+   Windows-1252. The status line names the encoding. Cells, Copy, Copy row,
+   sorting and TalkBack use the decoded text, and Find looks for the
+   query's Windows-1252 bytes.
+9. More > Encoding, from desktop 0.8.0: UTF-8 or Windows-1252 for an open
+   text file.
+10. Sorting `.xlsx` sheets, from desktop 0.8.0, with the same text and
+    number order as CSV sorting already uses on the phone (see the
+    difference from the desktop below).
+11. Simplified Chinese and Japanese, from desktop 0.7.0: `values-zh-rCN`
+    (`zh-SG` and `zh-Hans` fall back to it) and `values-ja`, with strings
+    taken only from the desktop's tables at the release tags. Strings that
+    exist only on Android stay in English and are listed in the pull
+    request. A Language choice in the settings sheet (System, English,
+    简体中文, 日本語), saved next to the theme. Settings saved by 0.3.0 have
+    no language, so the app follows the phone, and an English phone sees no
+    change. Emulator tests check the settings sheet and the main screen at
+    320 dp width in Chinese and Japanese.
+12. Version 0.4.0: the version bump pull request, then the tag, the release
+    files and the Play bundle run.
+13. After the release: the README, the site and the screenshots, as #38 did
+    for 0.3.0, and the Play description in `fastlane/metadata/android/`.
+
+Measurements for each step come from the budgets job, release builds of
+`main` and the branch on one API 34 emulator, as before. For separator
+detection the numbers that matter are the open times of the two large
+comma files, the indexing time and the scrolling frames from
+`dumpsys gfxinfo`, on `main` and the branch in the same run.
+
+## Desktop changes since 0.3.0
+
+Desktop releases after 2026-11-18, from the desktop `CHANGELOG.md` and
+`docs/releases/` at the tags: 0.7.0 (2026-11-25), 0.8.0 (2026-12-01) and
+0.9.0 (2026-12-05). Ported from the tags, not from the desktop's `main`.
+
+| Desktop | Change | On Android |
+| --- | --- | --- |
+| 0.7.0 | The interface in Simplified Chinese and Japanese: toolbar, menus, dialogs, settings, status bar, screen reader names | Port (step 11), with the desktop's strings only. Text that exists only on Android stays in English |
+| 0.7.0 | System follows the display language: Japanese and Simplified Chinese pick their tables; every other language, Traditional Chinese included, keeps English | Port: Android picks the resources from the phone's languages. `zh-TW`, `zh-HK` and `zh-Hant` keep English |
+| 0.7.0 | Language in settings: System, English, 简体中文, 日本語; applies at once; saved next to the theme | Port: Language in the settings sheet, saved next to the theme. It applies at once and keeps the open file and the place in it |
+| 0.7.0 | The keyboard shortcut list is translated | Not needed: no shortcut list on a phone |
+| 0.8.0 | Settings show which version is running | Port (step 4) |
+| 0.8.0 | Optional update check, off by default | Skipped: the app has no network permission and Google Play updates it |
+| 0.8.0 | `.csv` files separated by semicolons, tabs or pipes open in columns; detected from the first 64 KiB | Port (step 6) |
+| 0.8.0 | The status bar names a separator that is not the comma and how it was chosen | Port: a part of the status line, which wraps on a narrow screen, so there is room |
+| 0.8.0 | More > Separator for an open `.csv` or `.tsv` file; Reload keeps a chosen one | Port (step 7). The app has no Reload: opening the file again detects again, as the desktop does for a new open |
+| 0.8.0 | Windows-1252 text, detected from the first 64 KiB; the status bar names the encoding; Copy, sorting and screen reader names use the decoded text; Find looks for the query's Windows-1252 bytes and says when a character has none | Port (step 8). CSV files saved by Excel on Western European Windows are often in this encoding, and they reach phones by mail and cloud folders |
+| 0.8.0 | More > Encoding: UTF-8 or Windows-1252 | Port (step 9) |
+| 0.8.0 | A UTF-8 byte order mark no longer shows in the first cell; a quote right after it opens the first field; sorting and Find do not see it | Port (step 5) |
+| 0.8.0 | `.xlsx` sheets sort like CSV files, text or numeric, with Restore source order and Cancel sort; the sort reads the sheet once and keeps the shown text in temporary files | Port (step 10). The app already writes the sheet as CSV into its cache, so a sheet sorts as that CSV file does, and a sorted sheet scrolls without reading the workbook again |
+| 0.8.0 | `.xlsx` numeric order uses the stored number of numeric cells, so dates and times sort in time order among the numbers | Differs, because 0.4.0 keeps the phone's CSV order for sheets: numeric order uses the shown text. A date or time is text there, so it comes after the numbers, in text order. Shown as `YYYY-MM-DD`, `YYYY-MM-DD HH:MM:SS` or `HH:MM:SS`, that is still time order among cells of one kind |
+| 0.8.0 | `.xlsx` sort keys are cut at 1 KiB per cell and 4 KiB per row | Differs: the phone compares the whole cell, as its CSV sort does |
+| 0.9.0 | Linux and macOS previews | Skipped: they are desktop packages |
+| 0.9.0 | Alt+Page Down and Alt+Page Up open the next and previous sheet | Not needed: keyboard shortcuts. The Sheet button lists the sheets |
+| 0.9.0 | Each package carries `THIRD_PARTY_NOTICES.md` for its Rust crates | Not ported: the APK has no Rust crates. Its one library, AndroidX RecyclerView with what it brings, is under the Apache 2.0 licence; whether the APK should carry a notices file is left to the maintainer (Known gaps) |
+| 0.9.0 | A Windows search could fail to start while another removed its scratch marker | Not needed: Find on Android keeps no scratch files |
+
+## Plan for 0.3.0 (done)
 
 Started 2026-11-18. The app is at 0.2.0 (2026-11-06). Work in this order,
 one pull request per change, each merged when CI is green. Tests first: the
@@ -36,7 +128,7 @@ numbers go in "Measured numbers" below. The review's other rows need no
 fix, except a larger read chunk for indexing, which it called a small gain
 and left for the maintainer; it is not in this plan.
 
-## Desktop changes since 0.2.0
+## Desktop changes from 0.2.0 to 0.3.0
 
 Desktop releases after 2026-11-06, from the desktop `CHANGELOG.md` and
 `docs/releases/`: 0.5.1 (2026-11-06), 0.6.0 (2026-11-14) and 0.6.1
@@ -121,7 +213,13 @@ Zoom did not exist before 0.2.0; it is measured with the settings sheet.
 
 ## Done
 
-0.3.0 so far:
+0.4.0 so far:
+
+- Nothing merged yet; the plan is the first pull request.
+
+0.3.0, released 2026-11-18 (tag v0.3.0, GitHub release with the APK, the
+bundle and their `.sha256` files); after it, the Play description (#37)
+and the README, site and screenshots (#38):
 
 - The plan above (#29). Its budgets run (44312402286, main against the
   same code) measured the two items the 0.2.0 review found again: Find
@@ -216,20 +314,15 @@ Zoom did not exist before 0.2.0; it is measured with the settings sheet.
 
 ## In progress
 
-- Release v0.3.0: the version bump is #36. This session could not push
-  tags or create releases. After #36 merges, the maintainer tags v0.3.0,
-  creates the GitHub pre-release with `docs/releases/v0.3.0.md`, runs
-  "Release files" for the tag (its first run with the attestation step), and
-  runs "Play bundle" if wanted.
+- Step 1 of the 0.4.0 plan: this plan.
 
 ## Remaining
 
+- Steps 2 to 13 of the 0.4.0 plan.
 - The phone test below, on real hardware, now with hiding columns and Copy
   row.
-- Tag v0.3.0, the GitHub pre-release, "Release files" and "Play bundle"
-  (see In progress); this session cannot push tags.
 - Strip the footer line the session's GitHub proxy added to the bodies of
-  #29 to #36.
+  #29 to #36, and of the 0.4.0 pull requests.
 - Play Console setup and the closed test (see `store/closed-test.md`);
   these need the maintainer's account.
 
@@ -262,6 +355,9 @@ release workflow check (#33, by hand). The tables are in the pull requests.
 
 ## Known gaps
 
+- The APK carries no licence notices for AndroidX (Apache 2.0). Desktop
+  0.9.0 added `THIRD_PARTY_NOTICES.md` for its Rust crates; whether the
+  Android app should show or ship notices is left to the maintainer.
 - The fast scroller is drawn in one grey for light and one for dark system
   mode, not in the app theme's colours (desktop 0.5.1 themes its scroll
   bars). RecyclerView creates its fast scroller from XML and keeps its
