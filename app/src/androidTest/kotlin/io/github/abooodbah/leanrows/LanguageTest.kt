@@ -1,6 +1,7 @@
 package io.github.abooodbah.leanrows
 
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.content.res.Resources
 import android.os.LocaleList
@@ -180,6 +181,40 @@ class LanguageTest {
             assertEquals("列 1", viewer.titles()[0])
             viewer.openSettings()
             assertTrue(viewer.onActivity { it.settingsForTest!!.findViewById<RadioButton>(R.id.language_japanese).isChecked })
+        }
+    }
+
+    /**
+     * A chosen language stays when the phone turns, which the app handles
+     * without starting again, and a broken file's screen is in it too.
+     */
+    @Test
+    fun aChosenLanguageStaysWhenThePhoneTurnsAndForABrokenFile() {
+        Viewer.view("file/desktop/weather-stations.csv").use { viewer ->
+            viewer.waitForScan()
+            viewer.titles()
+            // Sorted, so the status line has words in it.
+            viewer.onActivity { it.findViewById<HeaderView>(R.id.header).listener!!.tapped(1) }
+            viewer.waitFor("the sort") { it.sortedForTest != null }
+            viewer.openSettings()
+            viewer.choose(R.id.language_japanese, LanguageChoice.JAPANESE)
+            viewer.onActivity { it.settingsForTest!!.dismiss() }
+            viewer.onActivity { it.listForTest.scrollToPosition(150) }
+            viewer.rowText(150)
+            val first = viewer.firstVisible()
+            viewer.onActivity { it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE }
+            viewer.waitFor("landscape") { it.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE }
+            viewer.waitFor("the rows laid out again") { !it.window.decorView.isLayoutRequested }
+            assertEquals("検索", viewer.buttonText(R.id.find))
+            assertEquals("列 1", viewer.titles()[0])
+            assertTrue(viewer.onActivity { it.statusForTest }, viewer.onActivity { it.statusForTest }.contains("テキスト"))
+            assertTrue("first row ${viewer.firstVisible()}, was $first", abs(viewer.firstVisible() - first) <= 2)
+            viewer.onActivity { it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
+        }
+        Viewer.view("file/xlsx-hostile/truncated.xlsx").use { viewer ->
+            viewer.waitFor("a message") { it.messageForTest != null }
+            assertEquals(LanguageChoice.JAPANESE, viewer.onActivity { it.languageForTest })
+            assertEquals("データ ファイルを開く", viewer.buttonText(R.id.message_open))
         }
     }
 
