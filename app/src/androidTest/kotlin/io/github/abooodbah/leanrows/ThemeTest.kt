@@ -119,6 +119,13 @@ class ThemeTest {
                 "Long-press a title for text or numeric order and to hide the column.",
             viewer.onActivity { it.findViewById<View>(R.id.header).contentDescription },
         )
+        // The app's version, as the desktop's settings panel shows it. No update check.
+        val installed = viewer.onActivity { it.packageManager.getPackageInfo(it.packageName, 0).versionName }
+        assertTrue(installed, Regex("""\d+\.\d+\.\d+""").matches(installed.orEmpty()))
+        assertEquals(
+            "LeanRows $installed",
+            viewer.onActivity { it.settingsForTest!!.findViewById<TextView>(R.id.settings_version).text.toString() },
+        )
         viewer.onActivity { it.settingsForTest!!.findViewById<RadioButton>(R.id.theme_dusk).performClick() }
         viewer.waitFor("Dusk") { it.themeForTest == Theme.DUSK }
         viewer.assertShows(Palette.DUSK)

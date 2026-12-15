@@ -7,6 +7,7 @@ import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.content.res.Resources
@@ -1236,7 +1237,18 @@ class MainActivity : Activity() {
         R.id.theme_dusk to Theme.DUSK,
     )
 
-    /** The settings sheet: theme and zoom, at the bottom of the screen. */
+    /** The installed version, such as 0.4.0. */
+    private fun versionName(): String {
+        val info = if (Build.VERSION.SDK_INT >= 33) {
+            packageManager.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(0))
+        } else {
+            @Suppress("DEPRECATION")
+            packageManager.getPackageInfo(packageName, 0)
+        }
+        return info.versionName.orEmpty()
+    }
+
+    /** The settings sheet: theme, zoom and the version, at the bottom of the screen. */
     private fun showSettings() {
         val sheet = Dialog(dialogContext())
         sheet.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
@@ -1259,6 +1271,7 @@ class MainActivity : Activity() {
         sheet.findViewById<View>(R.id.zoom_in).setOnClickListener { setZoom(Zoom.step(zoom, 1)) }
         sheet.findViewById<View>(R.id.zoom_out).setOnClickListener { setZoom(Zoom.step(zoom, -1)) }
         sheet.findViewById<View>(R.id.zoom_reset).setOnClickListener { setZoom(Zoom.step(zoom, 0)) }
+        sheet.findViewById<TextView>(R.id.settings_version).text = say(R.string.settings_version, versionName())
         sheet.findViewById<View>(R.id.settings_close).setOnClickListener { sheet.dismiss() }
         sheet.setOnDismissListener { if (settingsSheet === sheet) settingsSheet = null }
         colourSheet(sheet)
@@ -1270,7 +1283,7 @@ class MainActivity : Activity() {
         sheet.window?.setBackgroundDrawable(ColorDrawable(palette.surface))
         sheet.findViewById<TextView>(R.id.settings_title).setTextColor(palette.textPrimary)
         sheet.findViewById<TextView>(R.id.zoom_value).setTextColor(palette.textPrimary)
-        for (id in listOf(R.id.theme_label, R.id.zoom_label)) sheet.findViewById<TextView>(id).setTextColor(palette.textSecondary)
+        for (id in listOf(R.id.theme_label, R.id.zoom_label, R.id.settings_version)) sheet.findViewById<TextView>(id).setTextColor(palette.textSecondary)
         for (id in listOf(R.id.settings_close, R.id.zoom_in, R.id.zoom_out, R.id.zoom_reset)) sheet.findViewById<Button>(id).setTextColor(palette.link)
         for ((id, _) in themeChoices) {
             val button = sheet.findViewById<RadioButton>(id)
