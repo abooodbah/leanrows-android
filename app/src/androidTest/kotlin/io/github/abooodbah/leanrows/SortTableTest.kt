@@ -284,8 +284,14 @@ class SortTableTest {
             viewer.waitForSortFilesClosed()
         }
 
+    /**
+     * Numeric order on a sheet uses the stored values, as desktop 0.8.0
+     * does: numbers by value, dates and times by their serial, so they sort
+     * in time order among the numbers; booleans, errors and other text
+     * follow, then the empty cell.
+     */
     @Test
-    fun aSheetOffersTextOrderButNotNumericOrderYet() = Viewer.view("file/xlsx/openpyxl-features.xlsx").use { viewer ->
+    fun aSheetSortsInNumericOrderByItsStoredValues() = Viewer.view("file/xlsx/openpyxl-features.xlsx").use { viewer ->
         viewer.waitForScan()
         viewer.rowText(0)
         viewer.longPressHeader(1)
@@ -294,11 +300,69 @@ class SortTableTest {
             listOf(R.id.sort_text_ascending, R.id.sort_text_descending, R.id.sort_numbers_ascending, R.id.sort_numbers_descending)
                 .map { menu.findItem(it).isEnabled }
         }
-        assertEquals(listOf(true, true, false, false), enabled)
-        viewer.menu(R.id.sort_text_descending)
+        assertEquals(listOf(true, true, true, true), enabled)
+        viewer.menu(R.id.sort_numbers_ascending)
         viewer.waitForSort()
+        // Rows from 1, in the desktop's order.
+        val ascending = listOf(24, 5, 23, 13, 10, 4, 18, 26, 3, 20, 21, 22, 14, 11, 12, 8, 9, 25, 15, 7, 6, 19, 17, 2, 1, 16)
+        assertEquals(ascending, viewer.onActivity { activity -> (0L until 26L).map { activity.sortedForTest!!.rowAt(it).toInt() + 1 } })
+        // Serial 0 comes right after the small numbers, shown as a date.
+        assertTrue(viewer.rowText(2), viewer.rowText(2).startsWith("Row 23: serial 0, 1899-12-31"))
+        assertTrue(viewer.onActivity { it.statusForTest }.contains("sorted by B, numbers, ascending"))
+
+        // Still sorted after turning the phone, and far down the order too.
+        viewer.onActivity { it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE }
+        viewer.waitFor("landscape") { it.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE }
+        viewer.onActivity { it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT }
+        viewer.waitFor("portrait") { it.resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT }
+        viewer.onActivity { it.listForTest.scrollToPosition(25) }
+        assertEquals(16, viewer.numberAt(25))
+        viewer.onActivity { it.listForTest.scrollToPosition(0) }
+        assertEquals(24, viewer.numberAt(0))
+
+        viewer.longPressHeader(1)
+        viewer.menu(R.id.sort_numbers_descending)
+        viewer.waitFor("the reverse") { it.sortedForTest?.request?.descending == true && !it.sortingForTest }
+        assertEquals(listOf(25, 9, 8, 12), (0 until 4).map { viewer.numberAt(it) })
+
+        viewer.tapHeader(-1)
+        viewer.waitFor("the sheet's order") { it.sortedForTest == null }
+        viewer.waitForSortFilesClosed()
+    }
+
+    /** Numeric order reads the sheet's stored values into a file of its own; it is closed on Cancel and Restore. */
+    @Test
+    fun aNumericSortOfAHundredThousandRowSheetClosesItsFiles() = Viewer.view("file/xlsx/large-weather.xlsx").use { viewer ->
+        viewer.waitForScan(120_000)
+        viewer.rowText(0)
+        assertEquals(0, openSortFiles())
+        viewer.longPressHeader(5)
+        viewer.onActivity { activity ->
+            activity.popupForTest!!.menu.performIdentifierAction(R.id.sort_numbers_ascending, 0)
+            assertTrue(activity.sortingForTest)
+            activity.findViewById<Button>(R.id.sort_cancel).performClick()
+        }
+        assertNull(viewer.onActivity { it.sortedForTest })
+        viewer.waitForSortFilesClosed()
+
+        // Column F, the temperature, as numbers; the title follows them.
+        val temperatures = expectedSheet("large-weather.xlsx").map { it[5].toBigDecimalOrNull() }
+        val want = temperatures.indices.sortedWith { a, b ->
+            val x = temperatures[a]
+            val y = temperatures[b]
+            if (x == null || y == null) (x == null).compareTo(y == null) else x.compareTo(y)
+        }.take(3).map { it + 1 }
+        viewer.longPressHeader(5)
+        viewer.menu(R.id.sort_numbers_ascending)
+        viewer.waitForSort(240_000)
+        assertEquals(want, (0 until 3).map { viewer.numberAt(it) })
+        assertTrue("open sort files: ${openSortFiles()}", openSortFiles() > 0)
+        viewer.onActivity { it.findViewById<View>(R.id.more).performClick() }
+        viewer.waitFor("the More menu") { it.popupForTest != null }
+        viewer.menu(R.id.restore_order)
+        viewer.waitFor("the sheet's order") { it.sortedForTest == null }
         assertEquals(1, viewer.numberAt(0))
-        assertTrue(viewer.onActivity { it.statusForTest }.contains("sorted by B, text, descending"))
+        viewer.waitForSortFilesClosed()
     }
 
     @Test
