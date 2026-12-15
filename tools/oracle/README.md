@@ -27,6 +27,13 @@ for f in /tmp/oracle-out/*.jsonl; do gzip -9n -c "$f" > "../leanrows-android/app
 The appended module only reads; it is not part of the desktop app and is
 not committed there.
 
+The files for desktop 0.8.0's changes (`inline-bom-*` and the separator and
+Windows-1252 inputs that follow them) come from the `v0.8.0` tag instead of
+`a069d78`: the same commands after `git checkout v0.8.0`, with
+`ORACLE_IN` and `ORACLE_OUT` given as absolute paths. At that tag the engine
+gives the same output as `a069d78` for every older file except
+`inline-invalid-utf8.log`, which 0.8.0 reads as Windows-1252.
+
 The `inline-*` files are the byte strings the desktop engine tests write in
 `crates/leanrows-win32/src/document_engine.rs`. The other files in
 `app/src/sharedTest/fixtures/desktop` are copied unchanged from the desktop

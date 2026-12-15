@@ -87,6 +87,21 @@ class TableTest {
         assertTrue("first row before $before, after $after", kotlin.math.abs(after - before) <= 2)
     }
 
+    /** The desktop's file for its 0.8.0 fix: a byte order mark, then a quoted field. */
+    @Test
+    fun aByteOrderMarkIsNotShownAndAQuoteAfterItOpensTheField() = Viewer.view("file/desktop/inline-bom-quoted.csv").use { viewer ->
+        viewer.waitForScan()
+        assertEquals("Row 1: a,b, c", viewer.rowText(0))
+        assertEquals("Row 3: last, row", viewer.rowText(2))
+        assertTrue(viewer.onActivity { it.statusForTest }, viewer.onActivity { it.statusForTest }.startsWith("3 rows · CSV"))
+        viewer.onActivity {
+            it.findViewById<Button>(R.id.find).performClick()
+            it.findViewById<EditText>(R.id.find_text).setText("\uFEFF")
+            it.findViewById<Button>(R.id.find_next).performClick()
+        }
+        viewer.waitFor("no match") { it.statusForTest.startsWith("No row contains") }
+    }
+
     @Test
     fun findJumpsToTheNextMatchingRow() = Viewer.view("file/desktop/weather-stations.csv").use { viewer ->
         viewer.waitForScan()
