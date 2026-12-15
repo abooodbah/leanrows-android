@@ -74,6 +74,8 @@ class MainActivity : Activity() {
     private lateinit var matchCase: CheckBox
     private lateinit var sortCancel: Button
     private lateinit var themeButton: ImageButton
+    private lateinit var toolbar: ToolbarLayout
+    private lateinit var sheetButton: Button
     private lateinit var saved: SavedSettings
     private var chosenTheme = Theme.SYSTEM
     private var zoom = Zoom.DEFAULT
@@ -235,6 +237,10 @@ class MainActivity : Activity() {
         matchCase = findViewById(R.id.match_case)
         sortCancel = findViewById(R.id.sort_cancel)
         themeButton = findViewById(R.id.theme)
+        toolbar = findViewById(R.id.toolbar)
+        sheetButton = findViewById(R.id.sheet)
+        // On a narrow screen these give way first; the More menu offers them.
+        toolbar.giveWay = listOf(R.id.theme, R.id.settings, R.id.sheet, R.id.open, R.id.find).map { findViewById<View>(it) }
         saved = SavedSettings(this)
         chosenTheme = saved.theme
         zoom = saved.zoom
@@ -533,7 +539,7 @@ class MainActivity : Activity() {
         list.adapter = null
         // The start screen's text is not the answer for this file.
         message.visibility = View.GONE
-        findViewById<View>(R.id.sheet).visibility = View.GONE
+        toolbar.want(sheetButton, false)
         sortCancel.visibility = View.GONE
         hideFindBar()
         return opening
@@ -552,8 +558,7 @@ class MainActivity : Activity() {
         val state = TableState(style, style.columns(table.format.delimiter == null, lettered = workbook != null))
         state.viewportWidth = list.width
         val document = Document(name, table, closeable, state, opening, workbook, sheet, separatorOrigin, encodingChosen)
-        findViewById<View>(R.id.sheet).visibility =
-            if (workbook != null && workbook.book.sheets.size > 1) View.VISIBLE else View.GONE
+        toolbar.want(sheetButton, workbook != null && workbook.book.sheets.size > 1)
         this.document = document
         title.text = name
         header.state = state
@@ -948,6 +953,18 @@ class MainActivity : Activity() {
     private fun showMore(anchor: View) {
         val document = document
         val popup = PopupMenu(menuContext(), anchor)
+        // Toolbar buttons that gave way on a narrow screen come first. The
+        // theme button needs no item: the settings sheet has the same choice.
+        for (button in toolbar.gaveWay) {
+            val label = when (button.id) {
+                R.id.sheet -> R.string.sheet
+                R.id.find -> R.string.find
+                R.id.open -> R.string.open
+                R.id.settings -> R.string.settings
+                else -> continue
+            }
+            popup.menu.add(0, button.id, 0, say(label))
+        }
         if (document != null) {
             popup.menu.add(0, R.id.go_to, 0, say(R.string.go_to_row))
             popup.menu.add(0, R.id.sort_by, 0, say(R.string.sort_by))
@@ -992,6 +1009,12 @@ class MainActivity : Activity() {
     private fun showPopup(popup: PopupMenu, document: Document?, column: Int) {
         popup.setOnMenuItemClickListener { item ->
             val target = if (column >= 0) column else (document?.sorting ?: document?.order?.request)?.column ?: 0
+            when (item.itemId) {
+                R.id.sheet -> askForSheet()
+                R.id.find -> showFindBar()
+                R.id.open -> pickFile()
+                R.id.settings -> showSettings()
+            }
             if (document != null) {
                 when (item.itemId) {
                     R.id.go_to -> askForRow()
