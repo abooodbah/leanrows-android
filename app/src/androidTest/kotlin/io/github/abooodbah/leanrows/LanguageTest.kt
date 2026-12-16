@@ -6,7 +6,9 @@ import android.content.res.Configuration
 import android.content.res.Resources
 import android.os.LocaleList
 import android.os.ParcelFileDescriptor
+import android.os.SystemClock
 import android.util.Log
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
@@ -574,6 +576,51 @@ class LanguageTest {
                 assertTrue(context.resources.getResourceEntryName(id), viewer.onActivity { it.findViewById<View>(id).isShown })
             }
             assertFalse(viewer.onActivity { it.findViewById<FindBarLayout>(R.id.find_bar).twoRows })
+        }
+    }
+
+    /**
+     * Which of the find bar's buttons, Match case and the toolbar's Find
+     * button do not show a press at once when a finger touches them. On a
+     * quick tap a press that waits is shown only when the finger lifts,
+     * after the tap has started the search, so one more frame is drawn
+     * while Find reads the file. Each touch is sent and read in one go on
+     * the main thread, so the wait cannot run out in between.
+     */
+    private fun Viewer.pressesThatWait(): List<String> = onActivity { activity ->
+        listOf(R.id.find_previous, R.id.find_next, R.id.find_close, R.id.match_case, R.id.find).mapNotNull { id ->
+            val view = activity.findViewById<View>(id)
+            val now = SystemClock.uptimeMillis()
+            val down = MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, view.width / 2f, view.height / 2f, 0)
+            view.dispatchTouchEvent(down)
+            val pressed = view.isPressed
+            val cancel = MotionEvent.obtain(now, now, MotionEvent.ACTION_CANCEL, view.width / 2f, view.height / 2f, 0)
+            view.dispatchTouchEvent(cancel)
+            down.recycle()
+            cancel.recycle()
+            if (pressed) null else "${context.resources.getResourceEntryName(id)} (shown ${view.isShown}, enabled ${view.isEnabled})"
+        }
+    }
+
+    /**
+     * The find bar shows a press at once, as the toolbar does and as the
+     * find bar of 0.3.0 did, in one row and with Match case on a row of its
+     * own. It is not a list that scrolls, so it has no reason to wait.
+     */
+    @Test
+    fun theFindBarShowsAPressAtOnceInOneRowAndInTwo() {
+        val density = context.resources.displayMetrics.density
+        for ((language, narrow) in listOf(LanguageChoice.ENGLISH to false, LanguageChoice.JAPANESE to true)) {
+            preferences.edit().putString("language", language.key).commit()
+            shell(if (narrow) "wm size ${(320 * density).roundToInt()}x${(640 * density).roundToInt()}" else "wm size reset")
+            Viewer.view("file/desktop/inline-windows-1252.csv").use { viewer ->
+                if (narrow) viewer.waitFor("320 dp") { (it.window.decorView.width / density).roundToInt() == 320 }
+                viewer.waitForScan()
+                viewer.onActivity { it.findViewById<View>(R.id.find).performClick() }
+                viewer.waitFor("the find bar laid out") { it.findViewById<View>(R.id.find_bar).isLaidOut && !it.window.decorView.isLayoutRequested }
+                assertEquals("two rows", narrow, viewer.onActivity { it.findViewById<FindBarLayout>(R.id.find_bar).twoRows })
+                assertEquals("${language.key}, two rows $narrow", emptyList<String>(), viewer.pressesThatWait())
+            }
         }
     }
 
