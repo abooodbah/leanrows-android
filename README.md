@@ -161,5 +161,8 @@ signature is what Android checks when it installs the app.
 
 `store/` holds what Play Console asks for: the short and full
 descriptions, the data safety and content rating answers, the closed-test
-plan (`store/closed-test.md`), and light and dark screenshots taken on an
-emulator by the `screenshots` CI job (`scripts/screenshots.sh`).
+plan (`store/closed-test.md`), and two screenshots taken on an emulator by
+the `screenshots` CI job (`scripts/screenshots.sh`): `weather-stations.csv`
+in the light theme, and in the dark theme a file from the desktop's tests
+that is separated by semicolons, with the separator named in the status
+line.
