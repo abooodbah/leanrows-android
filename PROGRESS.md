@@ -325,6 +325,17 @@ Zoom did not exist before 0.2.0; it is measured with the settings sheet.
 - The commit for the tag (#56): the merge of #55, d2b3e58, in Releasing
   0.4.0, and #55's own budgets run as a second check of two builds of the
   same app code.
+- A find bar button shows its press when it is touched (#57). Since #50
+  the find bar is a ViewGroup of its own, and a ViewGroup holds back a
+  child's press for 100 ms in case the touch turns into a scroll. On a
+  quick tap the press was drawn only after the tap had started the
+  search, so each Find with no match drew one frame more than in 0.3.0
+  (run 49705814157). With the press shown at once, the tapped button and
+  the window draw as often as in 0.3.0 (run 49710073391, see Measured
+  numbers). An emulator test touches each find bar button, in one row and
+  in two, and checks that it is pressed at once. This changes the app
+  code after the merge of #55, so the release notes are measured again
+  and the commit for the tag moves (see Releasing 0.4.0).
 
 0.3.0, released 2026-11-18 (tag v0.3.0, GitHub release with the APK, the
 bundle and their `.sha256` files); after it, the Play description (#37)
@@ -423,6 +434,8 @@ and the README, site and screenshots (#38):
 
 ## In progress
 
+- Measuring 0.4.0 against 0.3.0 again on the merge of #57 for the release
+  notes, then naming the commit for the tag in Releasing 0.4.0.
 - Releasing 0.4.0. The tag, the GitHub release, "Release files" and "Play
   bundle" are left to the maintainer, because this session could not
   create the tag (see Releasing 0.4.0). The README and site pull request
@@ -431,9 +444,9 @@ and the README, site and screenshots (#38):
 ## Remaining
 
 - Steps 12 and 13 of the 0.4.0 plan: the tag and the release (see
-  Releasing 0.4.0), then merging #53. The measurement against `v0.3.0`
-  ran on the 0.4.0 code before the tag (run 49682669236, under Measured
-  numbers); the tag adds no app code to it.
+  Releasing 0.4.0), then merging #53. #57 changed the app code after run
+  49682669236 measured it against `v0.3.0`, so that measurement runs again
+  on the merge of #57 before the tag.
 - Delete the branches this session pushed but could not delete (the
   session's GitHub proxy refuses to delete refs): the merged pull request
   branches, the `ccr-48c57e88-pl43xg-red-*` branches with the failing
@@ -463,17 +476,17 @@ a lightweight tag on whatever main is then.
 
 From a clone of main on the maintainer's computer, in this order: the tag,
 the release, the "Release files" run, the "Play bundle" run, then merging
-the README and site pull request (#53). The tag goes on the merge commit
-of #55, d2b3e58fecca10065656a92750be9df77c169c47,
-which has the final release notes, even if main has moved on since. Its
-app code is that of #54's merge, b4aaef7, which run 49682669236 measured
-against 0.3.0. The message is `docs/releases/v0.4.0.md` with
+the README and site pull request (#53). Do not tag yet. #57 changed the
+app code after the merge of #55, d2b3e58, which this section named
+before, so the tag no longer goes there. The pull request after #57
+measures the release notes again on the fix and writes the commit for the
+tag here, in place of `TAG_COMMIT` below. The message is `docs/releases/v0.4.0.md` with
 git's default cleanup, which drops the lines that start with `#`, as for
 v0.3.0.
 
 ```sh
 git fetch origin
-git tag -a v0.4.0 -F docs/releases/v0.4.0.md d2b3e58fecca10065656a92750be9df77c169c47
+git tag -a v0.4.0 -F docs/releases/v0.4.0.md TAG_COMMIT
 git push origin v0.4.0
 gh release create v0.4.0 --verify-tag --title "LeanRows for Android 0.4.0" --notes-file docs/releases/v0.4.0.md
 gh workflow run release.yml -f tag=v0.4.0
@@ -612,11 +625,11 @@ The tables are in the pull requests.
 - The result of the last Find in the status line gives way to the plain
   status when the language changes.
 - Find with no match took 0% to 13% longer than in 0.3.0 in most
-  emulator runs, with the same search loop and the search thread's CPU
-  time within 0% to 9% of 0.3.0's. The extra time is time the search
-  waits while other work runs (see Measured numbers). During a search the
-  app's RenderThread ran 5 to 13 ms longer than in 0.3.0 in three of four
-  cases; what it drew was not traced.
+  emulator runs before #57, with the same search loop and the search
+  thread's CPU time within 0% to 9% of 0.3.0's. The tapped find bar
+  button drew one frame more during each Find, and #57 removed that frame
+  (see Measured numbers). The budgets job has not yet timed Find on #57's
+  code against 0.3.0.
 - Record ends reach their callers through a Kotlin function type, which
   boxes both offsets, so Find, the scan, row reads and the sort allocate
   for every record, as in 0.3.0. One Find with no match in
@@ -627,8 +640,8 @@ The tables are in the pull requests.
 
 ## Measured numbers
 
-0.4.0 against 0.3.0 before the tag: main at the merge of #54 (b4aaef7, the
-app code of the tag) against the `v0.3.0` tag, budgets job on the API 34
+0.4.0 against 0.3.0 before #57: main at the merge of #54 (b4aaef7, the
+app code before #57) against the `v0.3.0` tag, budgets job on the API 34
 emulator in the flipped order (run 49682669236). The APK grows by 31,108
 bytes (14.2%); #54 took 120 bytes off. The bundle grows from 480,708 to
 519,489 bytes and what Play sends an arm64 phone from 411,378 to 457,406
@@ -697,7 +710,7 @@ RenderThread (-0.08 to 0.31). The emulator has 4 virtual CPUs on a 4-CPU
 runner and renders in software. During a search the RenderThread ran 5 to
 13 ms longer in the 0.4.0 builds than in 0.3.0 in three of four cases
 (first and second Find next and previous, medians 16 to 58 ms in 0.3.0);
-which view draws more was not traced. Find previous ran a garbage
+what it drew is traced below. Find previous ran a garbage
 collection in 15 or 16 of 16 rounds in every build (`art.gc.gc-count`),
 the first Find next in 0 to 2 of 16.
 
@@ -722,6 +735,33 @@ end boxes two `Long` values on its way through the `(Long, Long) ->
 Boolean` callback, and each search makes two sets of read buffers of
 576 KiB. The callback is the same in 0.3.0. Keeping the buffers alone did
 not change the times above.
+
+What the RenderThread drew was traced next on the same scratch branch:
+each view on the main screen counted its text changes, layout passes and
+draws (`tools/diag/diag.py`), and `dumpsys gfxinfo` was reset before each
+Find and read after it. In run 49705814157 (0.3.0 against 0.4.0, 16
+rounds) no view was measured or laid out during a search in either build,
+and the status line changed its text once in both. The tapped button drew
+once more in 0.4.0, and so did the window. 0.4.0's find bar is a ViewGroup
+of its own (#50), which holds back a touched child's press; 0.3.0's was a
+LinearLayout, which does not. Run 49710073391 (attempt 2; in attempt 1
+the emulator went offline before the first round) added 0.4.0 with the
+press shown at once, as #57 does. Medians of 16, range in brackets:
+
+| Find with no match | 0.3.0 | 0.4.0 | 0.4.0 with #57 |
+| --- | ---: | ---: | ---: |
+| Find next: draws of the button | 2.5 (2 to 3) | 4 (3 to 4) | 3 (2 to 3) |
+| Find next: frames during the search | 3 (2 to 4) | 5 (3 to 5) | 3 (2 to 3) |
+| Find next (ms) | 282 | 295 | 278 |
+| Find previous: draws of the button | 2 (2 to 2) | 3 (3 to 3) | 2 (2 to 2) |
+| Find previous: frames during the search | 2 (2 to 3) | 3.5 (3 to 4) | 2.5 (2 to 3) |
+| Find previous (ms) | 137.5 | 160.5 | 140 |
+
+Per round, 0.4.0 was slower than 0.3.0 in 10 and 11 of 16 rounds (next,
+previous), and 0.4.0 with #57 in 8 and 8. These builds count in every
+view, so their times are not those of the release builds. The emulator
+draws in software, so a frame costs it more CPU time than a phone with a
+GPU spends; the extra frame was not measured on a phone.
 
 0.4.0 against 0.3.0 at the version bump: the version bump branch (cfc11ec,
 the app code of main at #50) against the `v0.3.0` tag, budgets job on the
