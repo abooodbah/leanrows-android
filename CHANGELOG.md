@@ -63,34 +63,34 @@ turns:
 
 | Measure | 0.3.0 | 0.4.0 |
 | --- | ---: | ---: |
-| Release APK, all ABIs (bytes) | 218,724 | 249,832 |
-| Cold start to first frame, weather-stations.csv (ms, median of 18) | 686 | 699.5 |
-| Cold start to rows drawn, weather-stations.csv (ms, median of 18) | 910.5 | 889 |
-| The same, minus an empty app's first frame (ms) | 358 | 337 |
-| large-multiline.csv (100,001 rows) drawn after a cold start (ms, median of 8) | 984.5 | 954.5 |
-| shuffled-1000000.csv (1,000,001 rows) drawn after a cold start (ms, median of 8) | 988 | 1,002.5 |
-| App memory (PSS) after large-multiline.csv (KB, median of 8) | 26,159 | 26,247.5 |
-| Janky frames over 10 swipes, share of all frames (software GPU) | 66.22% | 65.03% |
-| Find next, no match, 100,001 rows (ms, median of 4) | 278.5 | 316 |
-| Find previous, no match, 100,001 rows (ms, median of 4) | 112.5 | 106.5 |
-| Sorting 1,000,001 rows by the first column (ms) | 822 | 756 |
-| large-weather.xlsx (100,001 rows) drawn after a cold start (ms, median of 3) | 3,064 | 2,989 |
+| Release APK, all ABIs (bytes) | 218,724 | 249,784 |
+| Cold start to first frame, weather-stations.csv (ms, median of 18) | 667.5 | 682.5 |
+| Cold start to rows drawn, weather-stations.csv (ms, median of 18) | 891.5 | 874 |
+| The same, minus an empty app's first frame (ms) | 359 | 342 |
+| large-multiline.csv (100,001 rows) drawn after a cold start (ms, median of 8) | 944 | 896 |
+| shuffled-1000000.csv (1,000,001 rows) drawn after a cold start (ms, median of 8) | 940 | 997.5 |
+| App memory (PSS) after large-multiline.csv (KB, median of 8) | 25,860.5 | 26,147.5 |
+| Janky frames over 10 swipes, share of all frames (software GPU) | 63.63% | 64.44% |
+| Find next, no match, 100,001 rows (ms, median of 4) | 284.5 | 334.5 |
+| Find previous, no match, 100,001 rows (ms, median of 4) | 148 | 150.5 |
+| Sorting 1,000,001 rows by the first column (ms) | 826 | 828 |
+| large-weather.xlsx (100,001 rows) drawn after a cold start (ms, median of 3) | 3,023 | 3,037 |
 
-From CI run 49682669236. The APK grows by 31,108 bytes (14%): the
+From CI run 49715935237. The APK grows by 31,060 bytes (14%): the
 interface text moved into string resources, the Chinese and Japanese
 text, and the separator and encoding code. The bundle grows from 480,708
-to 519,489 bytes, and what Google Play sends an arm64 phone from 411,378
-to 457,406 bytes.
+to 519,479 bytes, and what Google Play sends an arm64 phone from 411,378
+to 457,394 bytes.
 
-Find with no match was also timed 16 times per build on one emulator, in
-four runs. Find next took 0% to 13% longer than in 0.3.0, and Find
-previous from 3% less to 13% more. Find reads the file with the same loop
-as in 0.3.0, and the search thread's own CPU time was within 0% to 9% of
-0.3.0's. The rest is time the search thread was not running: it waited
-while other threads ran, among them the app's drawing, and while the
-runner used the CPUs for its own work. That time changed from run to run:
-two builds of 0.4.0 that differ only in how Find keeps its read buffers
-measured as far apart as 0.3.0 and 0.4.0.
+Find with no match was also timed 16 times per build on one emulator
+(run 49719264276). While 0.4.0 was tested, its find bar showed a tapped
+button's press late, so each search drew one frame more than in 0.3.0;
+this release has the fix. With it, Find next took 346.5 ms against
+331.5 ms in 0.3.0 (4.5% longer, and longer in 8 of 16 rounds), and Find
+previous 157.5 ms against 149.5 ms (5.4% longer, in 9 of 16 rounds). In
+the 4 rounds of the run above Find next took 18% longer. Find reads the
+file with the same loop as in 0.3.0, and the search thread's own CPU time
+was within 0% to 9% of 0.3.0's. The cause of the rest was not found.
 
 ### Known gaps
 
@@ -103,9 +103,9 @@ measured as far apart as 0.3.0 and 0.4.0.
   the Chinese and Japanese interface.
 - The fast scroller is not drawn in the theme's colours.
 - Hidden cells are still read with their row; they are only not drawn.
-- Find with no match took up to 13% longer than in 0.3.0 in most emulator
-  runs (see above). During a search the app's drawing thread ran a few
-  milliseconds longer than in 0.3.0; what it drew was not traced.
+- Find with no match took about 5% longer than in 0.3.0 over 16 rounds on
+  the emulator, and Find next 18% longer over 4 rounds (see above). The
+  cause was not found.
 - Start time and jank were measured on an emulator without a GPU, not on a
   phone.
 

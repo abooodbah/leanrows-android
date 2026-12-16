@@ -336,6 +336,13 @@ Zoom did not exist before 0.2.0; it is measured with the settings sheet.
   in two, and checks that it is pressed at once. This changes the app
   code after the merge of #55, so the release notes are measured again
   and the commit for the tag moves (see Releasing 0.4.0).
+- The release notes measure 0.4.0 against 0.3.0 on #57's code (#58): the
+  budgets job on #57's branch head against `v0.3.0` (run 49715935237; the
+  merge of #57 has the same tree), and Find with no match in 16 rounds on
+  release builds of 0.3.0, 0.4.0 before #57 and #57 (run 49719264276).
+  Find next took 4.5% longer than in 0.3.0 over the 16 rounds (0.4.0
+  before #57: 8.0%) and 17.6% over the 4 rounds of the budgets job; the
+  cause was not found.
 
 0.3.0, released 2026-11-18 (tag v0.3.0, GitHub release with the APK, the
 bundle and their `.sha256` files); after it, the Play description (#37)
@@ -434,8 +441,6 @@ and the README, site and screenshots (#38):
 
 ## In progress
 
-- Measuring 0.4.0 against 0.3.0 again on the merge of #57 for the release
-  notes, then naming the commit for the tag in Releasing 0.4.0.
 - Releasing 0.4.0. The tag, the GitHub release, "Release files" and "Play
   bundle" are left to the maintainer, because this session could not
   create the tag (see Releasing 0.4.0). The README and site pull request
@@ -444,9 +449,9 @@ and the README, site and screenshots (#38):
 ## Remaining
 
 - Steps 12 and 13 of the 0.4.0 plan: the tag and the release (see
-  Releasing 0.4.0), then merging #53. #57 changed the app code after run
-  49682669236 measured it against `v0.3.0`, so that measurement runs again
-  on the merge of #57 before the tag.
+  Releasing 0.4.0), then merging #53. The measurement against `v0.3.0`
+  ran on #57's code (run 49715935237, under Measured numbers); the tag
+  adds no app code to it.
 - Delete the branches this session pushed but could not delete (the
   session's GitHub proxy refuses to delete refs): the merged pull request
   branches, the `ccr-48c57e88-pl43xg-red-*` branches with the failing
@@ -476,17 +481,19 @@ a lightweight tag on whatever main is then.
 
 From a clone of main on the maintainer's computer, in this order: the tag,
 the release, the "Release files" run, the "Play bundle" run, then merging
-the README and site pull request (#53). Do not tag yet. #57 changed the
-app code after the merge of #55, d2b3e58, which this section named
-before, so the tag no longer goes there. The pull request after #57
-measures the release notes again on the fix and writes the commit for the
-tag here, in place of `TAG_COMMIT` below. The message is `docs/releases/v0.4.0.md` with
+the README and site pull request (#53). The tag goes on the merge commit
+of #58, MERGE_OF_58,
+which has the final release notes, even if main has moved on since. Its
+app code is that of #57's merge, 1f969af, which run 49715935237 measured
+against 0.3.0 on #57's branch head, 0ef5afa, the same tree. The merge of
+#55, d2b3e58, which this section named before #57, is no longer the
+commit for the tag. The message is `docs/releases/v0.4.0.md` with
 git's default cleanup, which drops the lines that start with `#`, as for
 v0.3.0.
 
 ```sh
 git fetch origin
-git tag -a v0.4.0 -F docs/releases/v0.4.0.md TAG_COMMIT
+git tag -a v0.4.0 -F docs/releases/v0.4.0.md MERGE_OF_58
 git push origin v0.4.0
 gh release create v0.4.0 --verify-tag --title "LeanRows for Android 0.4.0" --notes-file docs/releases/v0.4.0.md
 gh workflow run release.yml -f tag=v0.4.0
@@ -549,7 +556,8 @@ byte order mark (#42, JVM, run locally), the version (#43, run
 run 49596562603), Windows-1252 (#46, run 49606308783), More > Encoding
 (#47, run 49610388615), the budgets order (#48, run 49621287707), `.xlsx`
 sorting (#49, run 49621374414), the languages (#50, run 49625848636)
-and the title (#54, run 49677471504).
+the title (#54, run 49677471504) and the find bar's press (#57, run
+49715780283).
 "System ignores the phone's language" is caught only by the phone-language
 job, so it ran by hand on a scratch branch (run 49621744981): all three
 phones failed `LanguageTest.settingsFromBeforeTheLanguageChoiceFollowThePhone`.
@@ -624,12 +632,13 @@ The tables are in the pull requests.
   phone's locale, not of the chosen language.
 - The result of the last Find in the status line gives way to the plain
   status when the language changes.
-- Find with no match took 0% to 13% longer than in 0.3.0 in most
-  emulator runs before #57, with the same search loop and the search
-  thread's CPU time within 0% to 9% of 0.3.0's. The tapped find bar
-  button drew one frame more during each Find, and #57 removed that frame
-  (see Measured numbers). The budgets job has not yet timed Find on #57's
-  code against 0.3.0.
+- Find with no match still takes longer than in 0.3.0 on the emulator
+  after #57: Find next 4.5% and Find previous 5.4% over 16 rounds of
+  release builds (run 49719264276), and Find next 17.6% over the 4 rounds
+  of the budgets job (run 49715935237). The search loop is the same, and
+  the search thread's CPU time was within 0% to 9% of 0.3.0's. #57
+  removed the extra frame the tapped find bar button drew; the cause of
+  the rest was not found.
 - Record ends reach their callers through a Kotlin function type, which
   boxes both offsets, so Find, the scan, row reads and the sort allocate
   for every record, as in 0.3.0. One Find with no match in
@@ -639,6 +648,46 @@ The tables are in the pull requests.
   49677530263, attempt 1); the rerun passed.
 
 ## Measured numbers
+
+0.4.0 against 0.3.0 for the tag: #57's branch head (0ef5afa, the same
+tree as the merge of #57, 1f969af, and the app code of the tag) against
+the `v0.3.0` tag, budgets job on the API 34 emulator in the flipped order
+(run 49715935237). The APK grows by 31,060 bytes (14.2%). The bundle
+grows from 480,708 to 519,479 bytes and what Play sends an arm64 phone
+from 411,378 to 457,394 bytes (the build job of the same run, and #36's
+run 44387335223 for 0.3.0):
+
+| Measure | 0.3.0 | 0.4.0 |
+| --- | ---: | ---: |
+| Release APK, all ABIs (bytes) | 218,724 | 249,784 |
+| Cold start to first frame, weather-stations.csv (ms, median of 18) | 667.5 (609 to 764) | 682.5 (620 to 764) |
+| The same, minus an empty app's first frame (ms) | 135 | 150 |
+| Cold start to rows drawn, weather-stations.csv (ms, median of 18) | 891.5 (814 to 1,033) | 874 (764 to 966) |
+| The same, minus an empty app's first frame (ms) | 359 | 342 |
+| PSS after weather-stations.csv (KB) | 22,852 | 23,309 |
+| large-multiline.csv drawn (ms, median of 8) | 944 (771 to 1,034) | 896 (813 to 996) |
+| Indexing large-multiline.csv (ms, median of 8) | 161.5 | 134 |
+| PSS after large-multiline.csv (KB, median of 8) | 25,860.5 | 26,147.5 |
+| shuffled-1000000.csv drawn (ms, median of 8) | 940 | 997.5 |
+| Indexing shuffled-1000000.csv (ms, median of 8) | 313.5 | 319.5 |
+| PSS after shuffled-1000000.csv (KB, median of 8) | 53,755 | 53,936 |
+| giant-record.csv drawn (ms, median of 8) | 1,322 | 1,254 |
+| Janky frames over 10 swipes, share (software GPU) | 63.63% | 64.44% |
+| 90th percentile frame time over 10 swipes (ms) | 73 | 73 |
+| Find next, no match, large-multiline.csv (ms, median of 4) | 284.5 (281 to 294) | 334.5 (295 to 348) |
+| Find previous, no match, large-multiline.csv (ms, median of 4) | 148 (123 to 154) | 150.5 (135 to 174) |
+| System switch to dark until rows are drawn again (ms) | 49 | 59 |
+| Sort 1,000,001 rows, text (ms) | 826 | 828 |
+| Peak PSS while sorting (KB) | 61,680 | 62,760 |
+| large-weather.xlsx rows drawn (ms, median of 3) | 3,023 | 3,037 |
+
+More than 10% worse: Find next (17.6%; see the Find check below), the
+first frame minus the empty app, 135 to 150 ms (11.1%), and the switch to
+dark, 49 to 59 ms. The first frame is 15 ms later on a cold start of
+667.5 ms, with ranges of 609 to 764 and 620 to 764 ms; run 49682669236
+read 13 ms, and the rows are drawn 17 ms sooner. What 0.4.0 does in those
+15 ms was not traced. The switch to dark is one sample per build; run
+49682669236 read 51 and 36 ms.
 
 0.4.0 against 0.3.0 before #57: main at the merge of #54 (b4aaef7, the
 app code before #57) against the `v0.3.0` tag, budgets job on the API 34
@@ -762,6 +811,18 @@ previous), and 0.4.0 with #57 in 8 and 8. These builds count in every
 view, so their times are not those of the release builds. The emulator
 draws in software, so a frame costs it more CPU time than a phone with a
 GPU spends; the extra frame was not measured on a phone.
+
+Run 49719264276 then timed release builds without counters, with main's
+`measure.sh`, 16 rounds each: 0.3.0, 0.4.0 before #57 (b4aaef7) and #57's
+branch head (0ef5afa). Find next read 331.5 / 358 / 346.5 ms and Find
+previous 149.5 / 166 / 157.5 ms. Per round, #57 was slower than 0.3.0 in
+8 and 9 of 16 rounds (next, previous) and slower than 0.4.0 before it in
+3 and 7. #57's own budgets job (run 49715865743, main against the branch,
+4 rounds) read Find next 293.5 / 306.5 ms and Find previous 149 / 121 ms,
+and the budgets job against `v0.3.0` (run 49715935237, 4 rounds) 284.5 /
+334.5 ms and 148 / 150.5 ms. So with #57 Find previous is within a few
+percent of 0.3.0, and Find next is 4.5% behind over 16 rounds and 17.6%
+over 4; the cause of the Find next gap was not found.
 
 0.4.0 against 0.3.0 at the version bump: the version bump branch (cfc11ec,
 the app code of main at #50) against the `v0.3.0` tag, budgets job on the
