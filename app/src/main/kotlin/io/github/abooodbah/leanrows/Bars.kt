@@ -112,6 +112,13 @@ class FindBarLayout(context: Context, attrs: AttributeSet?) : ViewGroup(context,
     var twoRows = false
         private set
 
+    /**
+     * The bar does not scroll, so a touched button shows its press at once,
+     * as in a LinearLayout. A ViewGroup waits by default, and on a quick tap
+     * the press was drawn only after the tap had started a search.
+     */
+    override fun shouldDelayChildPressedState() = false
+
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val width = MeasureSpec.getSize(widthMeasureSpec)
         val room = max(width - paddingLeft - paddingRight, 0)
