@@ -343,6 +343,9 @@ Zoom did not exist before 0.2.0; it is measured with the settings sheet.
   Find next took 4.5% longer than in 0.3.0 over the 16 rounds (0.4.0
   before #57: 8.0%) and 17.6% over the 4 rounds of the budgets job; the
   cause was not found.
+- The commit for the tag (#59): the merge of #58, c61d983, in Releasing
+  0.4.0, and #58's own budgets run as a second check of two builds of the
+  same app code.
 
 0.3.0, released 2026-11-18 (tag v0.3.0, GitHub release with the APK, the
 bundle and their `.sha256` files); after it, the Play description (#37)
@@ -482,7 +485,7 @@ a lightweight tag on whatever main is then.
 From a clone of main on the maintainer's computer, in this order: the tag,
 the release, the "Release files" run, the "Play bundle" run, then merging
 the README and site pull request (#53). The tag goes on the merge commit
-of #58, MERGE_OF_58,
+of #58, c61d983b7ab551629ed736b4b98cd53da9218f3f,
 which has the final release notes, even if main has moved on since. Its
 app code is that of #57's merge, 1f969af, which run 49715935237 measured
 against 0.3.0 on #57's branch head, 0ef5afa, the same tree. The merge of
@@ -493,7 +496,7 @@ v0.3.0.
 
 ```sh
 git fetch origin
-git tag -a v0.4.0 -F docs/releases/v0.4.0.md MERGE_OF_58
+git tag -a v0.4.0 -F docs/releases/v0.4.0.md c61d983b7ab551629ed736b4b98cd53da9218f3f
 git push origin v0.4.0
 gh release create v0.4.0 --verify-tag --title "LeanRows for Android 0.4.0" --notes-file docs/releases/v0.4.0.md
 gh workflow run release.yml -f tag=v0.4.0
@@ -822,7 +825,11 @@ previous 149.5 / 166 / 157.5 ms. Per round, #57 was slower than 0.3.0 in
 and the budgets job against `v0.3.0` (run 49715935237, 4 rounds) 284.5 /
 334.5 ms and 148 / 150.5 ms. So with #57 Find previous is within a few
 percent of 0.3.0, and Find next is 4.5% behind over 16 rounds and 17.6%
-over 4; the cause of the Find next gap was not found.
+over 4; the cause of the Find next gap was not found. #58's own budgets
+run (49723055390) compared two builds of #57's app code, main and the
+branch: Find next 363 / 425 ms and Find previous 232 / 221 ms, median of
+4. Two builds of the same code read 17% apart on Find next there, as far
+apart as 0.3.0 and 0.4.0 in 49715935237.
 
 0.4.0 against 0.3.0 at the version bump: the version bump branch (cfc11ec,
 the app code of main at #50) against the `v0.3.0` tag, budgets job on the
