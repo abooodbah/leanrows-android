@@ -57,28 +57,40 @@ Not public on Google Play yet. This build is for testing on a phone.
 
 ### Measured
 
-On a GitHub Actions API 34 emulator (x86_64, no GPU), 0.3.0 and 0.4.0
-release builds measured the same way in one run, taking turns:
+On a GitHub Actions API 34 emulator (x86_64, no GPU), release builds of
+0.3.0 and of the 0.4.0 code measured the same way in one run, taking
+turns:
 
 | Measure | 0.3.0 | 0.4.0 |
 | --- | ---: | ---: |
-| Release APK, all ABIs (bytes) | 218,724 | 249,952 |
-| Cold start to rows drawn, weather-stations.csv (ms, median of 18) | 817.5 | 758.5 |
-| The same, minus an empty app's first frame (ms) | 351 | 292 |
-| large-multiline.csv (100,001 rows) drawn after a cold start (ms, median of 8) | 850 | 803 |
-| shuffled-1000000.csv (1,000,001 rows) drawn after a cold start (ms, median of 8) | 798.5 | 808.5 |
-| App memory (PSS) after large-multiline.csv (KB, median of 8) | 26,062 | 26,171 |
-| Janky frames over 10 swipes, share of all frames (software GPU) | 55.91% | 55.42% |
-| Find next, no match, 100,001 rows (ms, median of 4) | 235.5 | 278 |
-| Find previous, no match, 100,001 rows (ms, median of 4) | 89 | 123.5 |
-| Sorting 1,000,001 rows by the first column (ms) | 743 | 700 |
+| Release APK, all ABIs (bytes) | 218,724 | 249,784 |
+| Cold start to first frame, weather-stations.csv (ms, median of 18) | 667.5 | 682.5 |
+| Cold start to rows drawn, weather-stations.csv (ms, median of 18) | 891.5 | 874 |
+| The same, minus an empty app's first frame (ms) | 359 | 342 |
+| large-multiline.csv (100,001 rows) drawn after a cold start (ms, median of 8) | 944 | 896 |
+| shuffled-1000000.csv (1,000,001 rows) drawn after a cold start (ms, median of 8) | 940 | 997.5 |
+| App memory (PSS) after large-multiline.csv (KB, median of 8) | 25,860.5 | 26,147.5 |
+| Janky frames over 10 swipes, share of all frames (software GPU) | 63.63% | 64.44% |
+| Find next, no match, 100,001 rows (ms, median of 4) | 284.5 | 334.5 |
+| Find previous, no match, 100,001 rows (ms, median of 4) | 148 | 150.5 |
+| Sorting 1,000,001 rows by the first column (ms) | 826 | 828 |
+| large-weather.xlsx (100,001 rows) drawn after a cold start (ms, median of 3) | 3,023 | 3,037 |
 
-From CI run 49642001421. The APK grows by 31,228 bytes (14%): the interface
-text moved into string resources, the Chinese and Japanese text, and the
-separator and encoding code. A second attempt of the same run, on a slower
-emulator, put the rows drawn minus the empty app at 524 and 491 ms, and
-Find previous at 210 and 253 ms. Find searches with the same loop as in
-0.3.0 but measured slower in both attempts; the cause is not known yet.
+From CI run 49715935237. The APK grows by 31,060 bytes (14%): the
+interface text moved into string resources, the Chinese and Japanese
+text, and the separator and encoding code. The bundle grows from 480,708
+to 519,479 bytes, and what Google Play sends an arm64 phone from 411,378
+to 457,394 bytes.
+
+Find with no match was also timed 16 times per build on one emulator
+(run 49719264276). While 0.4.0 was tested, its find bar showed a tapped
+button's press late, so each search drew one frame more than in 0.3.0;
+this release has the fix. With it, Find next took 346.5 ms against
+331.5 ms in 0.3.0 (4.5% longer, and longer in 8 of 16 rounds), and Find
+previous 157.5 ms against 149.5 ms (5.4% longer, in 9 of 16 rounds). In
+the 4 rounds of the run above Find next took 18% longer. Find reads the
+file with the same loop as in 0.3.0, and the search thread's own CPU time
+was within 0% to 9% of 0.3.0's. The cause of the rest was not found.
 
 ### Known gaps
 
@@ -91,8 +103,9 @@ Find previous at 210 and 253 ms. Find searches with the same loop as in
   the Chinese and Japanese interface.
 - The fast scroller is not drawn in the theme's colours.
 - Hidden cells are still read with their row; they are only not drawn.
-- Find with no match measured slower than in 0.3.0 on the emulator (see
-  above), with no cause found yet.
+- Find with no match took about 5% longer than in 0.3.0 over 16 rounds on
+  the emulator, and Find next 18% longer over 4 rounds (see above). The
+  cause was not found.
 - Start time and jank were measured on an emulator without a GPU, not on a
   phone.
 
