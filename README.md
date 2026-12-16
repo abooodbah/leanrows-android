@@ -54,8 +54,8 @@ version. What changed in each release is in [CHANGELOG.md](CHANGELOG.md),
 and the notes for each GitHub release from 0.3.0 on are in
 [docs/releases/](docs/releases/).
 
-Work in progress. The latest release is 0.3.0. It is in a closed test on
-Google Play and not yet public there.
+Work in progress. The latest release is 0.4.0. The app is in a closed test
+on Google Play and not yet public there.
 
 ## Try it (closed test)
 
@@ -151,7 +151,7 @@ signed through GitHub, that the APK or bundle was built by this repository's
 GitHub CLI:
 
 ```sh
-gh attestation verify LeanRows-0.3.0.apk --repo abooodbah/leanrows-android
+gh attestation verify LeanRows-0.4.0.apk --repo abooodbah/leanrows-android
 ```
 
 This shows where the file was built. It is not code signing: the APK's
@@ -161,5 +161,8 @@ signature is what Android checks when it installs the app.
 
 `store/` holds what Play Console asks for: the short and full
 descriptions, the data safety and content rating answers, the closed-test
-plan (`store/closed-test.md`), and light and dark screenshots taken on an
-emulator by the `screenshots` CI job (`scripts/screenshots.sh`).
+plan (`store/closed-test.md`), and two screenshots taken on an emulator by
+the `screenshots` CI job (`scripts/screenshots.sh`): `weather-stations.csv`
+in the light theme, and in the dark theme a file from the desktop's tests
+that is separated by semicolons, with the separator named in the status
+line.

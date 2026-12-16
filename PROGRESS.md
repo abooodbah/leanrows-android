@@ -346,6 +346,13 @@ Zoom did not exist before 0.2.0; it is measured with the settings sheet.
 - The commit for the tag (#59): the merge of #58, c61d983, in Releasing
   0.4.0, and #58's own budgets run as a second check of two builds of the
   same app code.
+- The README, the site and the screenshots for 0.4.0 (#53), merged after
+  the release. The dark screenshot now shows `inline-semicolon.csv` from
+  the desktop's tests in columns, with "Separator: semicolon (detected)" in
+  the status line; the light one still shows `weather-stations.csv` and is
+  the same image as for 0.3.0. `scripts/screenshots.sh` reads the status
+  line after each capture and stops if it does not show what the capture
+  is for.
 
 0.3.0, released 2026-11-18 (tag v0.3.0, GitHub release with the APK, the
 bundle and their `.sha256` files); after it, the Play description (#37)
@@ -607,7 +614,6 @@ The tables are in the pull requests.
   after the sort. Not yet measured for ten million rows on a phone.
 - A file that changes while it is sorted is not detected (the desktop
   checks its size and time); the app reads one open copy of it.
-- The store screenshots in `store/` still show the 0.1 toolbar.
 - The allocation count over the swipes in the budgets job is not reliable
   yet (4,600 objects in some runs, 5 in others).
 - `CopyRowTest.aRowFarDownAHundredThousandRowsIsCopiedAfterScrollingAndRotating`
