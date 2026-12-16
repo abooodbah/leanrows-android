@@ -13,12 +13,14 @@ set -euo pipefail
 
 PKG=io.github.abooodbah.leanrows
 FIXTURES=content://io.github.abooodbah.leanrows.fixtures
-DOCUMENT=file/desktop/weather-stations.csv
 TYPE=text/csv
 theme=$1
+# The light capture shows a large comma file. The dark one shows a file from
+# the desktop's tests that is separated by semicolons, open in columns, with
+# the separator named in the status line.
 case "$theme" in
-  light) expect="1,441 rows" ;;
-  dark) expect="Separator: semicolon (detected)" ;;
+  light) DOCUMENT=file/desktop/weather-stations.csv; expect="1,441 rows" ;;
+  dark) DOCUMENT=file/desktop/inline-semicolon.csv; expect="Separator: semicolon (detected)" ;;
   *) echo "usage: $0 light|dark" >&2; exit 2 ;;
 esac
 
