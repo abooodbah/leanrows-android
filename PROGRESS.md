@@ -316,6 +316,12 @@ Zoom did not exist before 0.2.0; it is measured with the settings sheet.
   the layout itself. The 320 dp checks did not see it because they let a
   file name in the title pass unchecked; now a name wider than its room
   must carry the ellipsis in the middle.
+- The release notes measure the 0.4.0 code against 0.3.0 again (#55):
+  run 49682669236 on the merge of #54, and Find with no match timed 12 or
+  16 times per build on one emulator in five runs, the last two with the
+  search thread's own CPU and wait times. Find reads the file as in 0.3.0;
+  the extra time is time the search waits while other work runs (see
+  Measured numbers).
 
 0.3.0, released 2026-11-18 (tag v0.3.0, GitHub release with the APK, the
 bundle and their `.sha256` files); after it, the Play description (#37)
@@ -414,23 +420,85 @@ and the README, site and screenshots (#38):
 
 ## In progress
 
-- Releasing 0.4.0. Before the tag: the title fix (#54) and a check of
-  Find with no match against 0.3.0, merge by merge, in budgets runs on
-  scratch branches. The tag then goes on the last of these merges.
+- Releasing 0.4.0. The tag, the GitHub release, "Release files" and "Play
+  bundle" are left to the maintainer, because this session could not
+  create the tag (see Releasing 0.4.0). The README and site pull request
+  (#53) stays open until the release exists.
 
 ## Remaining
 
-- Steps 12 and 13 of the 0.4.0 plan, in order.
-- After the release and before the README and site: the manual CI
-  measurement with base `v0.3.0` against `v0.4.0` on one runner (cold
-  start, APK and bundle size, PSS after the large file, jank), recorded
-  here with its run link.
+- Steps 12 and 13 of the 0.4.0 plan: the tag and the release (see
+  Releasing 0.4.0), then merging #53. The measurement against `v0.3.0`
+  ran on the 0.4.0 code before the tag (run 49682669236, under Measured
+  numbers); the tag adds no app code to it.
+- Delete the branches this session pushed but could not delete (the
+  session's GitHub proxy refuses to delete refs): the merged pull request
+  branches, the `ccr-48c57e88-pl43xg-red-*` branches with the failing
+  tests, `ccr-48c57e88-pl43xg-mutant-sheet-switch`,
+  `ccr-48c57e88-pl43xg-mutant-system-language`, and the Find check
+  branches `ccr-48c57e88-pl43xg-bisect-*`. Keep
+  `ccr-48c57e88-pl43xg-store-docs-0.4.0` until #53 is merged.
+- Pass record ends without boxing them (see Known gaps), then measure
+  Find, the scan and the sort again.
 - The phone test below, on real hardware, now with sorting a sheet and the
   languages.
 - Strip the footer line the session's GitHub proxy added to the bodies of
   #29 to #36, and of the 0.4.0 pull requests.
 - Play Console setup and the closed test (see `store/closed-test.md`);
   these need the maintainer's account.
+
+## Releasing 0.4.0
+
+This session could not create the `v0.4.0` tag. `git push origin v0.4.0`
+ended with `error: RPC failed; HTTP 403 curl 22 The requested URL returned
+error: 403`, and `POST repos/abooodbah/leanrows-android/git/tags` through
+the REST API was refused with HTTP 403 "Write access to this GitHub API
+path is not permitted through this proxy." (2026-12-15). So there is no
+tag and no release yet, and "Release files" and "Play bundle" have not
+run: both need the tag, and creating a release without the tag would make
+a lightweight tag on whatever main is then.
+
+From a clone of main on the maintainer's computer, in this order: the tag,
+the release, the "Release files" run, the "Play bundle" run, then merging
+the README and site pull request (#53). The tag goes on the merge commit
+of #55, which has the final release notes, even if main has moved on
+since. The next pull request puts its hash in place of MERGE_OF_55 below.
+Its app code is that of #54's merge, b4aaef7, which run 49682669236
+measured against 0.3.0. The message is `docs/releases/v0.4.0.md` with
+git's default cleanup, which drops the lines that start with `#`, as for
+v0.3.0.
+
+```sh
+git fetch origin
+git tag -a v0.4.0 -F docs/releases/v0.4.0.md MERGE_OF_55
+git push origin v0.4.0
+gh release create v0.4.0 --verify-tag --title "LeanRows for Android 0.4.0" --notes-file docs/releases/v0.4.0.md
+gh workflow run release.yml -f tag=v0.4.0
+# When the run has attested and attached the files:
+gh release view v0.4.0
+gh workflow run play-bundle.yml -f tag=v0.4.0
+# When the release has its files: the README and site for 0.4.0.
+gh pr merge 53 --merge \
+  --subject "Bring the README, site and screenshots up to date with 0.4.0 (#53)" \
+  --body "The README and the site describe 0.4.0."
+```
+
+v0.3.0 was published at once, not as a draft or a pre-release; the same
+goes for v0.4.0. `--verify-tag` stops `gh release create` if the tag is
+missing instead of making one.
+
+The "Release files" run builds `LeanRows-0.4.0.apk`, `LeanRows-0.4.0.aab`,
+`LeanRows-0.4.0-debug.apk`, `empty-app.apk` and
+`LeanRows-0.4.0-phone-test-files.zip`, attests the APKs and the bundle, and
+attaches the five files with a `.sha256` for each, ten files as for v0.3.0.
+Check a file with
+`gh attestation verify LeanRows-0.4.0.apk --repo abooodbah/leanrows-android`.
+The "Play bundle" run keeps the bundle signed with the upload key as a
+workflow artifact for 7 days; nothing is uploaded to Google Play.
+
+#53 waits for the release because `pages.yml` deploys `site/` from main,
+and the README there names 0.4.0 as the latest release and
+`LeanRows-0.4.0.apk` in its download check.
 
 ## Mutation checks
 
@@ -540,24 +608,126 @@ The tables are in the pull requests.
   phone's locale, not of the chosen language.
 - The result of the last Find in the status line gives way to the plain
   status when the language changes.
-- Find with no match read slower in 0.4.0 than in 0.3.0 in both attempts
-  of run 49642001421 (Find previous 89 and 123.5 ms, then 210 and 253 ms),
-  and slower after #50 than before it in both attempts of #50's run, with
-  the same search loop. No cause is found yet; run 49663419480 measures
-  #50 alone again.
+- Find with no match took 0% to 13% longer than in 0.3.0 in most
+  emulator runs, with the same search loop and the search thread's CPU
+  time within 0% to 9% of 0.3.0's. The extra time is time the search
+  waits while other work runs (see Measured numbers). During a search the
+  app's RenderThread ran 5 to 13 ms longer than in 0.3.0 in three of four
+  cases; what it drew was not traced.
+- Record ends reach their callers through a Kotlin function type, which
+  boxes both offsets, so Find, the scan, row reads and the sort allocate
+  for every record, as in 0.3.0. One Find with no match in
+  large-multiline.csv allocated about 6.0 MB on the JVM.
+- `ChooseSeparatorTest.aLargeFileIsReadAgainWithTheChosenSeparatorAndKeepsItWhenRotated`
+  timed out once on the API 34 emulator waiting for row 200,001 (#54, run
+  49677530263, attempt 1); the rerun passed.
 
 ## Measured numbers
 
-0.4.0 against 0.3.0: the version bump branch (cfc11ec, the app code of
-main at #50) against the `v0.3.0` tag, budgets job on the API 34 emulator
-in the flipped order, run twice (run 49642001421, attempts 1 and 2; the
-second runner was slower on both sides). The APK grows by 31,228 bytes
-(14%): string resources #41 +8,448, separators and encodings #44 to #47
-+7,604, sheet sorting #49 +1,068, Chinese and Japanese #50 +13,756. The
-bundle grows from 480,708 to 519,713 bytes and what Play sends an arm64
-phone from 411,378 to 457,810 bytes, with the three languages in the base
-APK since #50. Find previous read slower in both attempts with the same
-search loop; the cause is not known:
+0.4.0 against 0.3.0 before the tag: main at the merge of #54 (b4aaef7, the
+app code of the tag) against the `v0.3.0` tag, budgets job on the API 34
+emulator in the flipped order (run 49682669236). The APK grows by 31,108
+bytes (14.2%); #54 took 120 bytes off. The bundle grows from 480,708 to
+519,489 bytes and what Play sends an arm64 phone from 411,378 to 457,406
+bytes (the build job of the same run, and #36's run 44387335223 for
+0.3.0). The first frame minus the empty app reads 13 ms (9.7%) later, and
+the rows drawn minus the empty app 21 ms earlier:
+
+| Measure | 0.3.0 | 0.4.0 |
+| --- | ---: | ---: |
+| Release APK, all ABIs (bytes) | 218,724 | 249,832 |
+| Cold start to first frame, weather-stations.csv (ms, median of 18) | 686 (591 to 783) | 699.5 (628 to 776) |
+| The same, minus an empty app's first frame (ms) | 134 | 147 |
+| Cold start to rows drawn, weather-stations.csv (ms, median of 18) | 910.5 (796 to 1,026) | 889 (808 to 961) |
+| The same, minus an empty app's first frame (ms) | 358 | 337 |
+| PSS after weather-stations.csv (KB) | 22,949 | 23,080 |
+| large-multiline.csv drawn (ms, median of 8) | 984.5 (845 to 1,162) | 954.5 (869 to 1,031) |
+| Indexing large-multiline.csv (ms, median of 8) | 112 | 121 |
+| PSS after large-multiline.csv (KB, median of 8) | 26,159 | 26,247.5 |
+| shuffled-1000000.csv drawn (ms, median of 8) | 988 | 1,002.5 |
+| Indexing shuffled-1000000.csv (ms, median of 8) | 338 | 325 |
+| PSS after shuffled-1000000.csv (KB, median of 8) | 53,749 | 54,625 |
+| giant-record.csv drawn (ms, median of 8) | 1,290.5 | 1,307.5 |
+| Janky frames over 10 swipes, share (software GPU) | 66.22% | 65.03% |
+| 90th percentile frame time over 10 swipes (ms) | 73 | 73 |
+| Find next, no match, large-multiline.csv (ms, median of 4) | 278.5 (246 to 345) | 316 (285 to 334) |
+| Find previous, no match, large-multiline.csv (ms, median of 4) | 112.5 (93 to 121) | 106.5 (103 to 167) |
+| System switch to dark until rows are drawn again (ms) | 51 | 36 |
+| Sort 1,000,001 rows, text (ms) | 822 | 756 |
+| Peak PSS while sorting (KB) | 61,687 | 63,249 |
+| large-weather.xlsx rows drawn (ms, median of 3) | 3,064 | 2,989 |
+
+The Find check. #51's run read Find with no match slower than 0.3.0 in
+both attempts, so Find was timed again on scratch branches
+(`ccr-48c57e88-pl43xg-bisect-*`, budgets-only workflows, not merged).
+First each merge against the merge before it, 8 rounds each: #42 against
+`v0.3.0` (run 49671788525), #44 (49671792565), #46 (49671796637), #47
+(49671800568), #49 (49671804528) and #50 (49671808135). Only #50 read
+more than 10% slower: Find previous 145.5 to 180.5 ms. Find next moved by
+10% or less at every merge. #50 changed no search code. Then the builds
+on one emulator, taking turns, 12 or 16 rounds each:
+
+| Run | Rounds | Find next, 0.3.0 / 0.4.0 (ms) | Find previous, 0.3.0 / 0.4.0 (ms) |
+| --- | ---: | ---: | ---: |
+| 49675749306 (0.4.0: #54's branch) | 12 | 343.5 / 375.5 | 214 / 219 |
+| 49682679896 | 16 | 349 / 348 | 148 / 167 |
+| 49686472652 | 16 | 457 / 512.5 | 221.5 / 245.5 |
+| 49686573024 | 16 | 401 / 452 | 206 / 233 |
+| 49691889308 | 16 | 285.5 / 312 | 169 / 164.5 |
+
+The build before #50 (9c921ce) read 355 / 199.5 ms in 49675749306 and
+424 / 206 ms in 49686573024, and #50's merge 367 / 214.5 ms in
+49675749306: Find next grows a little at each step, and Find previous
+moved with #50 in some runs and not in others.
+
+The last two runs log the search thread itself. Its CPU time
+(`SystemClock.currentThreadTimeMillis`) in 49686573024 was 289 / 305 ms
+for Find next and 143.5 / 156 ms for Find previous (+5.5% and +8.7%), and
+its run time from `/proc/self/task/*/schedstat` in 49691889308 was 170.5 /
+173 ms and 93 / 93 ms. It waited about 1 ms in the queue before the search
+started. The rest of the wall time is time the search thread was not
+running: waiting for a CPU (14 / 24 ms in the first Find next of
+49691889308), and time the emulator counts as neither running nor waiting,
+which follows the emulator's steal time in `/proc/stat` (correlation 0.25
+to 0.51 per round, the three builds pooled) more than the app's
+RenderThread (-0.08 to 0.31). The emulator has 4 virtual CPUs on a 4-CPU
+runner and renders in software. During a search the RenderThread ran 5 to
+13 ms longer in the 0.4.0 builds than in 0.3.0 in three of four cases
+(first and second Find next and previous, medians 16 to 58 ms in 0.3.0);
+which view draws more was not traced. Find previous ran a garbage
+collection in 15 or 16 of 16 rounds in every build (`art.gc.gc-count`),
+the first Find next in 0 to 2 of 16.
+
+49691889308 also ran a third build: 0.4.0 with Find keeping one set of
+read buffers for all its searches (`tools/findstat/held.py` on the
+scratch branch). It read 312.5 / 181.5 ms for the first Find next and
+previous, against 312 / 164.5 ms for 0.4.0: as far from 0.4.0 as 0.4.0
+is from 0.3.0. Per round, 0.4.0 was slower than 0.3.0 in 11, 7, 8 and 10
+of 16 rounds (first next, first previous, second next, second previous),
+and the buffers build slower than 0.4.0 in 9, 10, 10 and 8. A second
+search in the same process read 126.5 / 145.5 ms for next and
+147.5 / 151.5 ms for previous. So the search does the same work as in
+0.3.0; the extra time is time it waits while other work runs on the
+emulator, and it changes from run to run.
+
+One Find with no match in large-multiline.csv (9,587,216 bytes)
+allocated about 6.0 MB on the JVM, in every search, measured with
+`ThreadMXBean` in a unit test run here and not committed: every record
+end boxes two `Long` values on its way through the `(Long, Long) ->
+Boolean` callback, and each search makes two sets of read buffers of
+576 KiB. The callback is the same in 0.3.0. Keeping the buffers alone did
+not change the times above.
+
+0.4.0 against 0.3.0 at the version bump: the version bump branch (cfc11ec,
+the app code of main at #50) against the `v0.3.0` tag, budgets job on the
+API 34 emulator in the flipped order, run twice (run 49642001421, attempts
+1 and 2; the second runner was slower on both sides). The APK grows by
+31,228 bytes (14%): string resources #41 +8,448, separators and encodings
+#44 to #47 +7,604, sheet sorting #49 +1,068, Chinese and Japanese #50
++13,756. The bundle grows from 480,708 to 519,713 bytes and what Play
+sends an arm64 phone from 411,378 to 457,810 bytes, with the three
+languages in the base APK since #50. Find previous read slower in both
+attempts; the Find check above looked into it:
 
 | Measure | 0.3.0, 1st | 0.4.0, 1st | 0.3.0, 2nd | 0.4.0, 2nd |
 | --- | ---: | ---: | ---: | ---: |

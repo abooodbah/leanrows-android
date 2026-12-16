@@ -57,28 +57,40 @@ Not public on Google Play yet. This build is for testing on a phone.
 
 ### Measured
 
-On a GitHub Actions API 34 emulator (x86_64, no GPU), 0.3.0 and 0.4.0
-release builds measured the same way in one run, taking turns:
+On a GitHub Actions API 34 emulator (x86_64, no GPU), release builds of
+0.3.0 and of the 0.4.0 code measured the same way in one run, taking
+turns:
 
 | Measure | 0.3.0 | 0.4.0 |
 | --- | ---: | ---: |
-| Release APK, all ABIs (bytes) | 218,724 | 249,952 |
-| Cold start to rows drawn, weather-stations.csv (ms, median of 18) | 817.5 | 758.5 |
-| The same, minus an empty app's first frame (ms) | 351 | 292 |
-| large-multiline.csv (100,001 rows) drawn after a cold start (ms, median of 8) | 850 | 803 |
-| shuffled-1000000.csv (1,000,001 rows) drawn after a cold start (ms, median of 8) | 798.5 | 808.5 |
-| App memory (PSS) after large-multiline.csv (KB, median of 8) | 26,062 | 26,171 |
-| Janky frames over 10 swipes, share of all frames (software GPU) | 55.91% | 55.42% |
-| Find next, no match, 100,001 rows (ms, median of 4) | 235.5 | 278 |
-| Find previous, no match, 100,001 rows (ms, median of 4) | 89 | 123.5 |
-| Sorting 1,000,001 rows by the first column (ms) | 743 | 700 |
+| Release APK, all ABIs (bytes) | 218,724 | 249,832 |
+| Cold start to first frame, weather-stations.csv (ms, median of 18) | 686 | 699.5 |
+| Cold start to rows drawn, weather-stations.csv (ms, median of 18) | 910.5 | 889 |
+| The same, minus an empty app's first frame (ms) | 358 | 337 |
+| large-multiline.csv (100,001 rows) drawn after a cold start (ms, median of 8) | 984.5 | 954.5 |
+| shuffled-1000000.csv (1,000,001 rows) drawn after a cold start (ms, median of 8) | 988 | 1,002.5 |
+| App memory (PSS) after large-multiline.csv (KB, median of 8) | 26,159 | 26,247.5 |
+| Janky frames over 10 swipes, share of all frames (software GPU) | 66.22% | 65.03% |
+| Find next, no match, 100,001 rows (ms, median of 4) | 278.5 | 316 |
+| Find previous, no match, 100,001 rows (ms, median of 4) | 112.5 | 106.5 |
+| Sorting 1,000,001 rows by the first column (ms) | 822 | 756 |
+| large-weather.xlsx (100,001 rows) drawn after a cold start (ms, median of 3) | 3,064 | 2,989 |
 
-From CI run 49642001421. The APK grows by 31,228 bytes (14%): the interface
-text moved into string resources, the Chinese and Japanese text, and the
-separator and encoding code. A second attempt of the same run, on a slower
-emulator, put the rows drawn minus the empty app at 524 and 491 ms, and
-Find previous at 210 and 253 ms. Find searches with the same loop as in
-0.3.0 but measured slower in both attempts; the cause is not known yet.
+From CI run 49682669236. The APK grows by 31,108 bytes (14%): the
+interface text moved into string resources, the Chinese and Japanese
+text, and the separator and encoding code. The bundle grows from 480,708
+to 519,489 bytes, and what Google Play sends an arm64 phone from 411,378
+to 457,406 bytes.
+
+Find with no match was also timed 16 times per build on one emulator, in
+four runs. Find next took 0% to 13% longer than in 0.3.0, and Find
+previous from 3% less to 13% more. Find reads the file with the same loop
+as in 0.3.0, and the search thread's own CPU time was within 0% to 9% of
+0.3.0's. The rest is time the search thread was not running: it waited
+while other threads ran, among them the app's drawing, and while the
+runner used the CPUs for its own work. That time changed from run to run:
+two builds of 0.4.0 that differ only in how Find keeps its read buffers
+measured as far apart as 0.3.0 and 0.4.0.
 
 ### Known gaps
 
@@ -91,8 +103,9 @@ Find previous at 210 and 253 ms. Find searches with the same loop as in
   the Chinese and Japanese interface.
 - The fast scroller is not drawn in the theme's colours.
 - Hidden cells are still read with their row; they are only not drawn.
-- Find with no match measured slower than in 0.3.0 on the emulator (see
-  above), with no cause found yet.
+- Find with no match took up to 13% longer than in 0.3.0 in most emulator
+  runs (see above). During a search the app's drawing thread ran a few
+  milliseconds longer than in 0.3.0; what it drew was not traced.
 - Start time and jank were measured on an emulator without a GPU, not on a
   phone.
 
