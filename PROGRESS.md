@@ -322,6 +322,9 @@ Zoom did not exist before 0.2.0; it is measured with the settings sheet.
   search thread's own CPU and wait times. Find reads the file as in 0.3.0;
   the extra time is time the search waits while other work runs (see
   Measured numbers).
+- The commit for the tag (#56): the merge of #55, d2b3e58, in Releasing
+  0.4.0, and #55's own budgets run as a second check of two builds of the
+  same app code.
 
 0.3.0, released 2026-11-18 (tag v0.3.0, GitHub release with the APK, the
 bundle and their `.sha256` files); after it, the Play description (#37)
@@ -461,16 +464,16 @@ a lightweight tag on whatever main is then.
 From a clone of main on the maintainer's computer, in this order: the tag,
 the release, the "Release files" run, the "Play bundle" run, then merging
 the README and site pull request (#53). The tag goes on the merge commit
-of #55, which has the final release notes, even if main has moved on
-since. The next pull request puts its hash in place of MERGE_OF_55 below.
-Its app code is that of #54's merge, b4aaef7, which run 49682669236
-measured against 0.3.0. The message is `docs/releases/v0.4.0.md` with
+of #55, d2b3e58fecca10065656a92750be9df77c169c47,
+which has the final release notes, even if main has moved on since. Its
+app code is that of #54's merge, b4aaef7, which run 49682669236 measured
+against 0.3.0. The message is `docs/releases/v0.4.0.md` with
 git's default cleanup, which drops the lines that start with `#`, as for
 v0.3.0.
 
 ```sh
 git fetch origin
-git tag -a v0.4.0 -F docs/releases/v0.4.0.md MERGE_OF_55
+git tag -a v0.4.0 -F docs/releases/v0.4.0.md d2b3e58fecca10065656a92750be9df77c169c47
 git push origin v0.4.0
 gh release create v0.4.0 --verify-tag --title "LeanRows for Android 0.4.0" --notes-file docs/releases/v0.4.0.md
 gh workflow run release.yml -f tag=v0.4.0
@@ -699,15 +702,17 @@ collection in 15 or 16 of 16 rounds in every build (`art.gc.gc-count`),
 the first Find next in 0 to 2 of 16.
 
 49691889308 also ran a third build: 0.4.0 with Find keeping one set of
-read buffers for all its searches (`tools/findstat/held.py` on the
-scratch branch). It read 312.5 / 181.5 ms for the first Find next and
-previous, against 312 / 164.5 ms for 0.4.0: as far from 0.4.0 as 0.4.0
-is from 0.3.0. Per round, 0.4.0 was slower than 0.3.0 in 11, 7, 8 and 10
-of 16 rounds (first next, first previous, second next, second previous),
-and the buffers build slower than 0.4.0 in 9, 10, 10 and 8. A second
-search in the same process read 126.5 / 145.5 ms for next and
-147.5 / 151.5 ms for previous. So the search does the same work as in
-0.3.0; the extra time is time it waits while other work runs on the
+read buffers for all its searches (`tools/findstat/held.py` on the scratch
+branch). It read 312.5 / 181.5 ms for the first Find next and previous,
+against 312 / 164.5 ms for 0.4.0: as far from 0.4.0 as 0.4.0 is from
+0.3.0. Per round, 0.4.0 was slower than 0.3.0 in 11, 7, 8 and 10 of 16
+rounds (first next, first previous, second next, second previous), and the
+buffers build slower than 0.4.0 in 9, 10, 10 and 8. A second search in the
+same process read 126.5 / 145.5 ms for next and 147.5 / 151.5 ms for
+previous. #55's own budgets run (49698205484) compared two builds of the
+same app code, main and the branch: Find next 345 / 371.5 ms and Find
+previous 212.5 / 186.5 ms, median of 4. So the search does the same work
+as in 0.3.0; the extra time is time it waits while other work runs on the
 emulator, and it changes from run to run.
 
 One Find with no match in large-multiline.csv (9,587,216 bytes)
