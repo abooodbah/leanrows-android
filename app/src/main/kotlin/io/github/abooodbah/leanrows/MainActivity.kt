@@ -373,7 +373,7 @@ class MainActivity : Activity() {
             return
         }
         val opening = begin()
-        title.text = uri.lastPathSegment ?: say(R.string.app_name)
+        toolbar.showTitle(uri.lastPathSegment ?: say(R.string.app_name))
         status.text = say(R.string.status_opening)
         val cacheDir = cacheDir
         Thread {
@@ -560,7 +560,7 @@ class MainActivity : Activity() {
         val document = Document(name, table, closeable, state, opening, workbook, sheet, separatorOrigin, encodingChosen)
         toolbar.want(sheetButton, workbook != null && workbook.book.sheets.size > 1)
         this.document = document
-        title.text = name
+        toolbar.showTitle(name)
         header.state = state
         list.adapter = document.adapter
         message.visibility = View.GONE
@@ -648,7 +648,7 @@ class MainActivity : Activity() {
             is XlsxException -> { -> error.message.orEmpty() }
             else -> { -> say(R.string.open_failed, error.message.orEmpty()) }
         }
-        title.text = say(R.string.app_name)
+        toolbar.showTitle(say(R.string.app_name))
         status.text = ""
         showMessage(text, showOpen = true)
     }

@@ -1,8 +1,6 @@
 package io.github.abooodbah.leanrows
 
 import android.content.Context
-import android.text.Editable
-import android.text.TextWatcher
 import android.util.AttributeSet
 import android.view.View
 import android.view.ViewGroup
@@ -39,12 +37,19 @@ class ToolbarLayout(context: Context, attrs: AttributeSet?) : LinearLayout(conte
         super.onFinishInflate()
         title = getChildAt(0) as TextView
         for (index in 1 until childCount) getChildAt(index).let { wanted[it] = it.visibility != View.GONE }
-        // The title's width is fixed by its weight, so a new title does not lay out the row again by itself.
-        title.addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(text: CharSequence?, start: Int, count: Int, after: Int) = Unit
-            override fun onTextChanged(text: CharSequence?, start: Int, before: Int, count: Int) = Unit
-            override fun afterTextChanged(text: Editable?) = requestLayout()
-        })
+    }
+
+    /**
+     * Shows [text] as the title, and lets the buttons give way again for it:
+     * the app's name needs all of its width, a file name less. The title's
+     * width is fixed by its weight, so a new title does not lay out the row
+     * again by itself. A text watcher would do it, but it makes the title's
+     * text editable, and an editable single line is not shortened in the
+     * middle: the name is cut at the side instead.
+     */
+    fun showTitle(text: CharSequence) {
+        title.text = text
+        requestLayout()
     }
 
     /** Shows [button] when the screen has a use for it; it may still give way. */
