@@ -1,14 +1,15 @@
 package io.github.abooodbah.leanrows
 
+import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
 import android.widget.Button
 import android.widget.TextView
 import androidx.lifecycle.Lifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
-import androidx.recyclerview.widget.RecyclerView
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import java.util.concurrent.CountDownLatch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -167,36 +168,42 @@ class PlacesTest {
 
     private val huge = "file/sort/shuffled-3000000.csv"
 
-    @Test fun aPlaceTheScanHasToFindIsShownWhenItGetsThere() {
+    /** Opens [huge] with the scan held, does [first] at the top, and lets the scan run. */
+    private fun openHeld(first: (Viewer) -> Unit, then: (Viewer) -> Unit) {
         rememberUnfound(huge, 2_900_000)
-        Viewer.view(huge, keepPlaces = true).use { viewer ->
-            viewer.waitForScan(120_000)
-            viewer.waitFor("the place") { top(it) == 2_900_000 }
-            assertTrue(viewer.rowText(2_900_000).startsWith("Row 2900001: "))
+        val gate = CountDownLatch(1)
+        MainActivity.scanGateForTest = gate
+        try {
+            Viewer.view(huge, keepPlaces = true).use { viewer ->
+                assertEquals("the top shows at once", 0, viewer.firstTop())
+                assertEquals(0L, viewer.onActivity { it.tableForTest!!.rowCount })
+                first(viewer)
+                gate.countDown()
+                viewer.waitForScan(120_000)
+                viewer.waitFor("every row") { it.listForTest.adapter!!.itemCount == 3_000_001 }
+                then(viewer)
+            }
+        } finally {
+            gate.countDown()
+            MainActivity.scanGateForTest = null
         }
     }
 
-    @Test fun aReaderWhoTouchedTheRowsFirstIsNotMoved() {
-        rememberUnfound(huge, 2_900_000)
-        Viewer.view(huge, keepPlaces = true).use { viewer ->
-            var counted = -1L
-            viewer.waitFor("the rows") { activity ->
-                val table = activity.tableForTest
-                if (table != null) {
-                    val now = android.os.SystemClock.uptimeMillis()
-                    for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_CANCEL)) {
-                        val event = MotionEvent.obtain(now, now, action, 5f, 5f, 0)
-                        activity.dispatchTouchEvent(event)
-                        event.recycle()
-                    }
-                    counted = table.rowCount
-                }
-                table != null
-            }
-            assertTrue("touched after $counted rows", counted < 2_900_000)
-            viewer.waitForScan(120_000)
-            viewer.waitFor("every row") { (it.listForTest.adapter as RecyclerView.Adapter<*>).itemCount == 3_000_001 }
-            assertEquals(0, viewer.firstVisible())
-        }
+    @Test fun aPlaceTheScanHasToFindIsShownWhenItGetsThere() = openHeld(first = {}) { viewer ->
+        viewer.waitFor("the place") { top(it) == 2_900_000 }
+        assertTrue(viewer.rowText(2_900_000).startsWith("Row 2900001: "))
     }
+
+    @Test fun aReaderWhoTouchedTheRowsFirstIsNotMoved() = openHeld(
+        first = { viewer ->
+            viewer.onActivity { activity ->
+                val now = SystemClock.uptimeMillis()
+                for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_CANCEL)) {
+                    val event = MotionEvent.obtain(now, now, action, 5f, 5f, 0)
+                    activity.dispatchTouchEvent(event)
+                    event.recycle()
+                }
+            }
+        },
+    ) { viewer -> assertEquals(0, viewer.firstVisible()) }
 }

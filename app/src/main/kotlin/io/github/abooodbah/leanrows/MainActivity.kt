@@ -643,6 +643,7 @@ class MainActivity : Activity() {
         updateStatus(document)
         document.scanThread.execute {
             try {
+                scanGateForTest?.await()
                 val started = SystemClock.uptimeMillis()
                 val finished = table.scan(cancelled = { !document.current }) { rows ->
                     scanProgress(document, rows, done = false)
@@ -1862,6 +1863,9 @@ class MainActivity : Activity() {
 
         /** The remembered places, in the folder that no backup copies. */
         internal const val PLACES_FILE = "places.txt"
+
+        /** Holds every scan until it opens. */
+        @Volatile internal var scanGateForTest: java.util.concurrent.CountDownLatch? = null
 
         /** The bytes a file's kind is told from. */
         private const val SAMPLE_BYTES = 4096

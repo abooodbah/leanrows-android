@@ -2,6 +2,7 @@ package io.github.abooodbah.leanrows
 
 import java.util.Random
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** [RecordScanner] against the same rules written one byte at a time. */
@@ -49,40 +50,74 @@ class RecordScannerTest {
         return Result(records, quoted)
     }
 
-    private fun scanned(bytes: ByteArray, format: Format, random: Random): Result {
-        val scanner = RecordScanner(format)
+    /** Feeds [bytes] in pieces of any size, from any place of a buffer, stopping now and then. */
+    private fun scanned(bytes: ByteArray, format: Format, from: Long, random: Random): Result {
+        val scanner = RecordScanner(format, from)
         val records = mutableListOf<Pair<Int, Int>>()
         var stop = false
         val collect = RecordScanner.Records { start, end ->
-            records += start.toInt() to end.toInt()
+            records += (start - from).toInt() to (end - from).toInt()
             stop = random.nextInt(3) == 0
             !stop
         }
         var index = 0
         while (index < bytes.size) {
-            val length = minOf(1 + random.nextInt(9), bytes.size - index)
+            val size = if (random.nextInt(3) == 0) 1 + random.nextInt(3) else maxOf(1, near(random, 9))
+            val length = minOf(size, bytes.size - index)
             // Bytes around the piece must not be looked at.
-            val chunk = ByteArray(length + 4) { '"'.code.toByte() }
-            bytes.copyInto(chunk, 2, index, index + length)
-            val consumed = scanner.feed(chunk, 2, length, collect)
-            index += consumed
-            assertEquals(index.toLong(), scanner.offset)
+            val place = random.nextInt(8)
+            val chunk = ByteArray(place + length + 4) { '"'.code.toByte() }
+            bytes.copyInto(chunk, place, index, index + length)
+            index += scanner.feed(chunk, place, length, collect)
+            assertEquals(from + index, scanner.offset)
         }
         return Result(records, scanner.finish(collect))
     }
 
-    @Test fun anyBytesInAnyPiecesGiveTheRecordsTheRulesGive() {
-        val random = Random(20261230)
-        val alphabet = "aé\u0000 ,;\t\"\"\"\r\n".toByteArray()
-        val formats = listOf(Format.CSV, Format.TSV, Format.CSV.withSeparator(Separator.SEMICOLON), Format.LOG, Format.JSONL)
-        repeat(20_000) {
-            val bytes = ByteArray(random.nextInt(40)) { alphabet[random.nextInt(alphabet.size)] }
-            for (format in formats) {
-                val expected = byTheRules(bytes, format).toString()
-                val shown = bytes.joinToString(" ") { byte -> "%02x".format(byte) }
-                assertEquals("${format.kind} ${format.separator}: $shown", expected, scanned(bytes, format, random).toString())
+    /** A length next to a multiple of eight. */
+    private fun near(random: Random, eights: Int) = maxOf(0, random.nextInt(eights) * 8 + random.nextInt(3) - 1)
+
+    /** Full of the bytes that mean something, and of bytes that look like them. */
+    private fun input(random: Random, separator: Byte): ByteArray {
+        val bytes = java.io.ByteArrayOutputStream()
+        val length = near(random, 13)
+        while (bytes.size() < length) {
+            when (random.nextInt(18)) {
+                in 0..2 -> bytes.write('"'.code)
+                3 -> bytes.write('\r'.code)
+                4 -> bytes.write('\n'.code)
+                5 -> bytes.write("\r\n".toByteArray())
+                in 6..8 -> bytes.write(separator.toInt())
+                9 -> bytes.write(0)
+                in 10..11 -> bytes.write(0x80 or random.nextInt(0x80))
+                12 -> bytes.write(intArrayOf(0x21, 0x23, 0x0b, 0x0c, 0x0e, 0x8a, 0x8d, 0xa2)[random.nextInt(8)])
+                13 -> bytes.write(random.nextInt(256))
+                14 -> repeat(near(random, 5)) { bytes.write('x'.code) }
+                else -> bytes.write('a'.code)
             }
         }
+        if (random.nextInt(6) == 0) bytes.write("\n\"open".toByteArray())
+        return bytes.toByteArray()
+    }
+
+    @Test fun anyBytesInAnyPiecesGiveTheRecordsTheRulesGive() {
+        val random = Random(20261230)
+        val formats = listOf(Format.CSV, Format.TSV, Format.CSV.withSeparator(Separator.SEMICOLON), Format.CSV.withSeparator(Separator.PIPE), Format.LOG, Format.JSONL)
+        var records = 0
+        var open = 0
+        repeat(60_000) {
+            val format = formats[random.nextInt(formats.size)]
+            val bytes = input(random, format.delimiter ?: ','.code.toByte())
+            val from = if (random.nextBoolean()) 0 else random.nextInt(Int.MAX_VALUE).toLong() * 5
+            val expected = byTheRules(bytes, format)
+            val shown = bytes.joinToString(" ") { byte -> "%02x".format(byte) }
+            assertEquals("${format.kind} ${format.separator}: $shown", expected.toString(), scanned(bytes, format, from, random).toString())
+            records += expected.records.size
+            if (expected.unterminated) open++
+        }
+        // The inputs are worth something: many rows, and many open quotes.
+        assertTrue("$records records", records > 200_000)
+        assertTrue("$open open quotes", open > 6_000)
     }
 
     @Test fun theScanKeepsTheRowStartsThatEveryRowWouldGive() {
