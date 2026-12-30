@@ -62,7 +62,7 @@ places and the app's version. What changed in each release is in [CHANGELOG.md](
 and the notes for each GitHub release from 0.3.0 on are in
 [docs/releases/](docs/releases/).
 
-Work in progress. The latest release is 0.4.0. The app is in a closed test
+Work in progress. The latest release is 0.5.0. The app is in a closed test
 on Google Play and not yet public there.
 
 ## Try it (closed test)
@@ -167,7 +167,7 @@ signed through GitHub, that the APK or bundle was built by this repository's
 GitHub CLI:
 
 ```sh
-gh attestation verify LeanRows-0.4.0.apk --repo abooodbah/leanrows-android
+gh attestation verify LeanRows-0.5.0.apk --repo abooodbah/leanrows-android
 ```
 
 This shows where the file was built. It is not code signing: the APK's
