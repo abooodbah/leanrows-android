@@ -23,7 +23,11 @@ Why "no" is accurate:
   the app that shares a file only offers a stream, LeanRows copies it into
   its own cache folder so it can jump to any row; the copy is deleted from
   the folder as soon as it is open, and its space is freed when the file is
-  closed. The app saves no settings and turns off Android backup
-  (`android:allowBackup="false"`).
+  closed.
+- The app keeps its settings (theme, zoom, language) and the places where the
+  reader stopped in the last 1,000 files in its private storage. A place is
+  numbers and hashes: no file name, address or text. It never leaves the
+  phone, and Android backup is off (`android:allowBackup="false"`).
 
-Data deletion: nothing to delete.
+Data deletion: Settings > Forget all remembered places removes the places.
+Uninstalling the app, or clearing its storage, removes everything.

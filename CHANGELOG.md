@@ -3,6 +3,23 @@
 What changed in each release of LeanRows for Android. The notes for each
 GitHub release are the entry below, and the tag message has the same text.
 
+## Unreleased
+
+### Reopening a file
+
+- A file opens where you stopped the last time: at the same top row, first
+  column and, in a workbook, sheet. The place is saved when the app goes to
+  the background. A row deep in a large file is shown at once, before the
+  rows above it are counted.
+- The app keeps numbers and hashes for the last 1,000 files, in its private
+  storage: no file names, no addresses and no text.
+- Settings > Forget all remembered places removes them. This text is new and
+  in English only for now.
+
+### Speed
+
+@@NUMBERS@@
+
 ## 0.4.0 - 2026-12-15
 
 LeanRows for Android 0.4.0 opens CSV files separated by semicolons, tabs or

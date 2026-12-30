@@ -1,0 +1,156 @@
+[
+  {
+    "name": "The whole head is hashed, whatever length was saved",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Places.kt",
+    "old": "length in 1..head.size -> Hash.of(head, 0, length)",
+    "new": "length in 1..head.size -> Hash.of(head)"
+  },
+  {
+    "name": "The first matching line wins, not the longest",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Places.kt",
+    "old": "            if (line.length < (best?.length ?: 0)) continue\n",
+    "new": "            if (best != null) continue\n"
+  },
+  {
+    "name": "The start of a file always leaves a line",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Places.kt",
+    "old": "!place.isValid || (place.isStart && get(file)?.isStart != false)",
+    "new": "!place.isValid"
+  },
+  {
+    "name": "The newest places are dropped first",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Places.kt",
+    "old": "lines.subList(0, lines.size - MAX_PLACES).clear()",
+    "new": "lines.subList(MAX_PLACES, lines.size).clear()"
+  },
+  {
+    "name": "A line with a wrong place is kept",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Places.kt",
+    "old": "return if (place.isValid) Line(content, length.toInt(), place) else null",
+    "new": "return Line(content, length.toInt(), place)"
+  },
+  {
+    "name": "The store is written in place of nothing",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Places.kt",
+    "old": "if (!next.renameTo(file)) next.delete()",
+    "new": "next.delete()"
+  },
+  {
+    "name": "A row start is used without its evidence",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Table.kt",
+    "old": "saved.row == 0L || evidence(saved) != place.evidence",
+    "new": "saved.row == 0L"
+  },
+  {
+    "name": "The separator is no part of the evidence",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Table.kt",
+    "old": "Hash.of(byteArrayOf(format.delimiter ?: 0))",
+    "new": "Hash.START"
+  },
+  {
+    "name": "A wrong row number is never noticed",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Table.kt",
+    "old": "if (!right) anchorWasWrong = true",
+    "new": "if (!right && scanned) anchorWasWrong = false"
+  },
+  {
+    "name": "Rows before the row start are read at once",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Table.kt",
+    "old": "return anchor.row <= row || rowCount > row",
+    "new": "return true"
+  },
+  {
+    "name": "Looking for a place has no time limit",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Table.kt",
+    "old": "            if (System.nanoTime() > until) return null\n",
+    "new": ""
+  },
+  {
+    "name": "The first rows may read any amount",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Table.kt",
+    "old": "rowsWithin(0, WINDOW, FIRST_ROWS_BYTES)",
+    "new": "rowsWithin(0, WINDOW, Long.MAX_VALUE)"
+  },
+  {
+    "name": "Only one window of rows is read at a place",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Table.kt",
+    "old": "rowsWithin(first, 2 * WINDOW, PLACE_BYTES)",
+    "new": "rowsWithin(first, WINDOW, PLACE_BYTES)"
+  },
+  {
+    "name": "The index misses the rows after its first",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/Table.kt",
+    "old": "next = index.nextRow",
+    "new": "next = index.nextRow + 1"
+  },
+  {
+    "name": "Rows that cannot be read yet are read",
+    "suite": "jvm",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/RowWindows.kt",
+    "old": "if (!ready(window * Table.WINDOW)) {",
+    "new": "if (false) {"
+  },
+  {
+    "name": "The place is not saved when the app is paused",
+    "suite": "device",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/MainActivity.kt",
+    "old": "        document?.let { savePlace(it) }\n    }\n\n    override fun onStop",
+    "new": "    }\n\n    override fun onStop"
+  },
+  {
+    "name": "The column is not remembered",
+    "suite": "device",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/MainActivity.kt",
+    "old": "document.table.withAnchor(Place(sheet, row.toLong(), column.toLong()))",
+    "new": "document.table.withAnchor(Place(sheet, row.toLong(), 0))"
+  },
+  {
+    "name": "A workbook opens at its first sheet",
+    "suite": "device",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/MainActivity.kt",
+    "old": "place?.let { it.sheet.toInt() - 1 } ?: 0",
+    "new": "0"
+  },
+  {
+    "name": "A sorted view is saved as a place",
+    "suite": "device",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/MainActivity.kt",
+    "old": "        if (document.order != null) return\n        val view",
+    "new": "        val view"
+  },
+  {
+    "name": "Forgotten places come back when the file closes",
+    "suite": "device",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/MainActivity.kt",
+    "old": "        if (document.forgotten == view) return\n",
+    "new": ""
+  },
+  {
+    "name": "The rows move under a reader who touched them",
+    "suite": "device",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/MainActivity.kt",
+    "old": "if (atTop && !document.readerMoved &&",
+    "new": "if (atTop &&"
+  },
+  {
+    "name": "A place the scan finds later is not shown",
+    "suite": "device",
+    "file": "app/src/main/kotlin/io/github/abooodbah/leanrows/MainActivity.kt",
+    "old": "if (place != null && (rows > place.row || done))",
+    "new": "if (place != null && done && rows <= place.row)"
+  }
+]
