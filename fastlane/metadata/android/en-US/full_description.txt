@@ -10,7 +10,7 @@ What it does:
 - Sort the whole file or Excel sheet by any column, as text or as numbers; tap again to reverse, tap Row for the file's own order
 - Go to a row by number
 - Tap a cell to see all of it and copy it, or copy the whole row
-- Hide columns you do not need: long-press a column title, or use the More menu. Show all columns brings them back. Nothing is saved and the file is not changed
+- Hide columns you do not need: long-press a column title, or use the More menu. Show all columns brings them back. The file is not changed
 - Drag sideways to see more columns; the row numbers stay in place
 - A fast scroller for long files
 - Quoted fields with commas and line breaks, as in spreadsheet exports
@@ -19,10 +19,11 @@ What it does:
 - Excel workbooks: one sheet at a time, with a Sheet button for the others
 - Five themes: System, Light, Dark, Dim and Dusk, and a zoom for the table
 - In English, Simplified Chinese or Japanese: it follows the phone, or choose a language in the settings
+- Opens a file where you stopped the last time
 - Keeps your place when you rotate the phone
 
 Privacy:
-LeanRows has no internet permission, so it cannot send or receive anything over the network. It asks for no permissions at all. It has no analytics, no ads and no accounts. It reads the file you open and never changes it.
+LeanRows has no internet permission, so it cannot send or receive anything over the network. It asks for no permissions at all. It has no analytics, no ads and no accounts. It reads the file you open and never changes it. It remembers where you stopped in each file on your phone only, without file names or text, and the settings can forget it all.
 
 Limits:
 - Excel shows what the file stores: formulas are not calculated, and numbers keep their stored value, so 12.5% shows as 0.125. Dates and times are shown as 2026-01-01 and 06:30:00. Older .xls files and .xlsm and .xlsb files are not supported.

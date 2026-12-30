@@ -9,7 +9,9 @@
 # emulator without a GPU even an empty app takes over a second. Builds take
 # turns, so drift in the emulator affects both alike. Every number comes from
 # am start -W, the "Fully drawn" line the app logs through reportFullyDrawn(),
-# dumpsys meminfo and dumpsys gfxinfo.
+# dumpsys meminfo and dumpsys gfxinfo. With adb root every build starts with a
+# full store of remembered places, so finding the file's place is part of
+# every time.
 #
 # The builds are timed in turn, and the order flips every round: as given in
 # odd rounds, reversed in even rounds. With an even number of rounds each
@@ -82,8 +84,23 @@ if adb root >/dev/null 2>&1; then
 fi
 log "adb root: $ROOT"
 
+# A full store of remembered places: 1,000 files that are none of the ones
+# opened here, so every build that keeps places looks through all of them. A
+# build that keeps none ignores the file.
+PLACES=1000
+PLACES_FILE=$(mktemp)
+trap 'rm -f "$PLACES_FILE"' EXIT
+for number in $(seq 1 "$PLACES"); do
+  printf 'v1 %016x %d 0000000000000000 0 %d 3 %d %d %016x\n' "$((number * 7919))" "$((number % 16 == 0 ? 9000 + number : 16384))" \
+    "$((number * 1000))" "$((number * 1000 - 256))" "$((number * 48000))" "$((number * 104729))"
+done > "$PLACES_FILE"
+
 install() {
   adb install -r -d "${APKS[$1]}" >/dev/null
+  if [ "$ROOT" = yes ]; then
+    adb push "$PLACES_FILE" /data/local/tmp/places.txt >/dev/null 2>&1
+    adb shell "d=/data/data/$PKG; mkdir -p \$d/no_backup && cp /data/local/tmp/places.txt \$d/no_backup/places.txt && chown -R \$(stat -c %u:%g \$d) \$d/no_backup && chmod 700 \$d/no_backup && restorecon -R \$d/no_backup" >/dev/null
+  fi
 }
 
 open_document() {
@@ -295,6 +312,14 @@ format_us() {
   if [ -n "$line" ]; then awk '{ print $(NF - 1) }' <<<"$line"; else echo NA; fi
 }
 
+# Microseconds the app took to look for the file's remembered place, or NA
+# for a build that keeps none.
+place_us() {
+  local line
+  line=$(adb logcat -d -s LeanRows:I | grep -o "place [a-z ]*found in [0-9]* us" | head -n 1 || true)
+  if [ -n "$line" ]; then awk '{ print $(NF - 1) }' <<<"$line"; else echo NA; fi
+}
+
 sheet_ms() {
   local limit=$1 line
   for _ in $(seq 1 $((limit * 10))); do
@@ -342,7 +367,7 @@ sleep 20
 # the first file, ten swipes through it, as a reader would, measured with
 # dumpsys gfxinfo.
 LARGE_ROUNDS=${LARGE_ROUNDS:-8}
-declare -A APP_PSS=() RENDERER_PSS=() TOTAL_PSS=() LARGE_DRAWN=() LARGE_DRAWN_AT=() INDEXED=() FORMAT_US=() JANK=() JANK_SHARE=() FRAMES=() P90=() SCROLL_ALLOCS=() SCROLLED=()
+declare -A APP_PSS=() RENDERER_PSS=() TOTAL_PSS=() LARGE_DRAWN=() LARGE_DRAWN_AT=() INDEXED=() FORMAT_US=() PLACE_US=() JANK=() JANK_SHARE=() FRAMES=() P90=() SCROLL_ALLOCS=() SCROLLED=()
 for round in $(seq 1 "$LARGE_ROUNDS"); do
   mapfile -t order < <(order_of "$round")
   for position in "${!order[@]}"; do
@@ -356,16 +381,18 @@ for round in $(seq 1 "$LARGE_ROUNDS"); do
       indexed=NA
       if [ "$MEASURE_INDEXING" = yes ]; then indexed=$(indexed_ms 60); fi
       format=$(format_us)
+      place=$(place_us)
       sleep 5
       app=$(pss_of "$PKG")
       renderer=0
       if [ "$WEBVIEW" = yes ]; then renderer=$(renderer_pss); fi
       total=$(plus "${app:-NA}" "$renderer")
-      log "round $round $label ${OPEN_FILES[$index]##*/}: drawn $drawn ms, format chosen in $format us, indexed $indexed ms, app ${app:-NA} KB, renderer $renderer KB in $(renderer_count) process(es), total $total KB"
+      log "round $round $label ${OPEN_FILES[$index]##*/}: drawn $drawn ms, format chosen in $format us, place looked for in $place us, indexed $indexed ms, app ${app:-NA} KB, renderer $renderer KB in $(renderer_count) process(es), total $total KB"
       LARGE_DRAWN["$label|$index"]+="$drawn"$'\n'
       [ "$index" != 0 ] || LARGE_DRAWN_AT["$label|$position"]+="$drawn"$'\n'
       INDEXED["$label|$index"]+="$indexed"$'\n'
       FORMAT_US["$label|$index"]+="$format"$'\n'
+      PLACE_US["$label|$index"]+="$place"$'\n'
       APP_PSS["$label|$index"]+="${app:-NA}"$'\n'
       RENDERER_PSS["$label|$index"]+="$renderer"$'\n'
       TOTAL_PSS["$label|$index"]+="$total"$'\n'
@@ -653,11 +680,12 @@ row() {
   fi
   for index in "${!OPEN_FILES[@]}"; do
     name=${OPEN_NAMES[$index]}
-    large=(); indexed=(); format=(); app=(); renderer=(); total=()
+    large=(); indexed=(); format=(); place_time=(); app=(); renderer=(); total=()
     for label in "${LABELS[@]}"; do
       large+=("$(spread <<<"${LARGE_DRAWN[$label|$index]:-}")")
       indexed+=("$(spread <<<"${INDEXED[$label|$index]:-}")")
       format+=("$(spread <<<"${FORMAT_US[$label|$index]:-}")")
+      place_time+=("$(spread <<<"${PLACE_US[$label|$index]:-}")")
       app+=("$(spread <<<"${APP_PSS[$label|$index]:-}")")
       renderer+=("$(spread <<<"${RENDERER_PSS[$label|$index]:-}")")
       total+=("$(spread <<<"${TOTAL_PSS[$label|$index]:-}")")
@@ -674,6 +702,7 @@ row() {
     fi
     if [ "$MEASURE_INDEXING" = yes ]; then
       row "Choosing the format of $name, separator detection included (us, median and range of $LARGE_ROUNDS)" "${format[@]}"
+      row "Looking for the place in $name among $PLACES remembered ones (us, median and range of $LARGE_ROUNDS)" "${place_time[@]}"
       row "Indexing all rows of $name (ms, median and range of $LARGE_ROUNDS)" "${indexed[@]}"
     fi
     row "App process PSS after $name (KB, median and range of $LARGE_ROUNDS)" "${app[@]}"

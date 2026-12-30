@@ -6,6 +6,7 @@ import android.os.SystemClock
 import android.view.MotionEvent
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import java.io.File
 import org.junit.Assert.fail
 
 /** Opens files in LeanRows the way other apps do and reads what it shows. */
@@ -75,7 +76,15 @@ class Viewer(val scenario: ActivityScenario<MainActivity>) : AutoCloseable {
     companion object {
         private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
 
-        fun view(path: String, type: String? = null): Viewer {
+        /** The app's store of remembered places. */
+        val placesFile: File get() = File(context.noBackupFilesDir, MainActivity.PLACES_FILE)
+
+        /**
+         * Opens [path] as another app does. Places remembered by an earlier
+         * test are forgotten first, unless [keepPlaces].
+         */
+        fun view(path: String, type: String? = null, keepPlaces: Boolean = false): Viewer {
+            if (!keepPlaces) PlaceStore(placesFile).forgetAll()
             val uri = FixtureProvider.uri(path)
             val intent = Intent(Intent.ACTION_VIEW)
                 .setDataAndType(uri, type ?: context.contentResolver.getType(uri))
@@ -84,8 +93,10 @@ class Viewer(val scenario: ActivityScenario<MainActivity>) : AutoCloseable {
             return Viewer(ActivityScenario.launch(intent))
         }
 
-        fun launch(intent: Intent): Viewer =
-            Viewer(ActivityScenario.launch(intent.setClass(context, MainActivity::class.java)))
+        fun launch(intent: Intent): Viewer {
+            PlaceStore(placesFile).forgetAll()
+            return Viewer(ActivityScenario.launch(intent.setClass(context, MainActivity::class.java)))
+        }
 
         fun uri(path: String): Uri = FixtureProvider.uri(path)
     }

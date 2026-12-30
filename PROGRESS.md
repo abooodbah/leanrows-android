@@ -451,6 +451,11 @@ and the README, site and screenshots (#38):
 
 ## In progress
 
+- Remembered places and the faster scan (Unreleased in the changelog). The
+  text of the settings group is new and in English only: the Chinese and
+  Japanese text comes from the desktop's tables at the tag in
+  `tools/l10n/desktop-tag.txt`, which is older. The desktop has the same
+  text in both languages since this change.
 - Releasing 0.4.0. The tag, the GitHub release, "Release files" and "Play
   bundle" are left to the maintainer, because this session could not
   create the tag (see Releasing 0.4.0). The README and site pull request
@@ -469,8 +474,6 @@ and the README, site and screenshots (#38):
   `ccr-48c57e88-pl43xg-mutant-system-language`, and the Find check
   branches `ccr-48c57e88-pl43xg-bisect-*`. Keep
   `ccr-48c57e88-pl43xg-store-docs-0.4.0` until #53 is merged.
-- Pass record ends without boxing them (see Known gaps), then measure
-  Find, the scan and the sort again.
 - The phone test below, on real hardware, now with sorting a sheet and the
   languages.
 - Strip the footer line the session's GitHub proxy added to the bodies of
@@ -534,6 +537,11 @@ and the README there names 0.4.0 as the latest release and
 `LeanRows-0.4.0.apk` in its download check.
 
 ## Mutation checks
+
+Remembered places, `mutations/places.json` (workflow run 52721767888): 22
+mutations, 21 caught. "The first matching line wins, not the longest" was
+not; `PlacesTest.aFileThatGrewKeepsItsPlaceAndAnotherFileHasNone` now also
+saves the two lines in the other order.
 
 Device mutations for sorting (workflow run 41988605064), all caught:
 
@@ -648,15 +656,35 @@ The tables are in the pull requests.
   the search thread's CPU time was within 0% to 9% of 0.3.0's. #57
   removed the extra frame the tapped find bar button drew; the cause of
   the rest was not found.
-- Record ends reach their callers through a Kotlin function type, which
-  boxes both offsets, so Find, the scan, row reads and the sort allocate
-  for every record, as in 0.3.0. One Find with no match in
-  large-multiline.csv allocated about 6.0 MB on the JVM.
 - `ChooseSeparatorTest.aLargeFileIsReadAgainWithTheChosenSeparatorAndKeepsItWhenRotated`
   timed out once on the API 34 emulator waiting for row 200,001 (#54, run
   49677530263, attempt 1); the rerun passed.
 
 ## Measured numbers
+
+Remembered places and the faster scan against `main` (f96442d, the app code
+of 0.4.0), budgets job, every build with a full store of 1,000 places (run
+52728383500). "Same code" is the branch against itself (run 52728386590).
+Median and range:
+
+| Measure | main | Branch | Same code |
+| --- | ---: | ---: | ---: |
+| Release APK, all ABIs (bytes) | 249,712 | 259,620 | |
+| Cold start to first frame, weather-stations.csv (ms, 18) | 801.5 (688 to 881) | 802 (655 to 888) | 696, 695 |
+| Cold start to rows drawn, weather-stations.csv (ms, 18) | 1,026.5 (910 to 1,106) | 834 (721 to 926) | 709, 715.5 |
+| large-multiline.csv drawn (ms, 8) | 1,062.5 (933 to 1,170) | 863 (814 to 888) | 710, 704.5 |
+| shuffled-1000000.csv drawn (ms, 8) | 1,077.5 (980 to 1,153) | 830.5 (799 to 926) | 740.5, 688.5 |
+| giant-record.csv drawn (ms, 8) | 1,402.5 (1,346 to 1,483) | 1,106.5 (1,037 to 1,218) | 909, 931 |
+| Looking for the place, shuffled-1000000.csv (ms, 8) | | 29.8 (10.3 to 53.0) | |
+| Indexing large-multiline.csv (ms, 8) | 150.5 (121 to 197) | 62.5 (42 to 118) | 48.5, 57.5 |
+| Indexing shuffled-1000000.csv (ms, 8) | 390.5 (325 to 438) | 140.5 (92 to 192) | 98, 113 |
+| PSS after large-multiline.csv (KB, 8) | 26,268.5 | 23,147 | 23,182.5, 23,271 |
+| PSS after shuffled-1000000.csv (KB, 8) | 53,914.5 | 22,720.5 | 22,873.5, 22,852 |
+| PSS after giant-record.csv (KB, 8) | 21,766 | 21,989 | 22,133, 22,142 |
+| Sorting 1,000,001 rows by the first column (ms, one sort) | 886 | 915 | 757, 726 |
+
+The scan keeps fewer objects: each row's start and end used to be two boxed
+numbers. That is where the memory went.
 
 0.4.0 against 0.3.0 for the tag: #57's branch head (0ef5afa, the same
 tree as the merge of #57, 1f969af, and the app code of the tag) against

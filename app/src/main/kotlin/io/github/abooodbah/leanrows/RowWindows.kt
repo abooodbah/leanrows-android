@@ -19,6 +19,8 @@ class RowWindows(
     private val loaded: (first: Long, rows: List<Row>) -> Unit,
     private val failed: (IOException) -> Unit,
     private val keep: Int = 3,
+    /** Whether the rows from this one on can be read yet. */
+    private val ready: (Long) -> Boolean = { true },
 ) {
     private val cache = LinkedHashMap<Long, List<Row>>(keep + 1, 0.75f, true)
     private val pending = HashSet<Long>()
@@ -28,6 +30,14 @@ class RowWindows(
     @Volatile private var closed = false
 
     val cachedWindows: Int get() = cache.size
+
+    /** Set when rows were asked for that are not [ready]; the screen asks again when it is told to. */
+    var waiting = false
+
+    /** Keeps [rows], already read, from row [first] on, which starts a window. */
+    fun put(first: Long, rows: List<Row>) {
+        for ((index, window) in rows.chunked(Table.WINDOW).withIndex()) cache[first / Table.WINDOW + index] = window
+    }
 
     /** Row [index] (0-based) if it has been read; otherwise null, and it is being read. */
     fun row(index: Long): Row? {
@@ -48,6 +58,10 @@ class RowWindows(
 
     private fun request(window: Long) {
         if (window in pending || cache.containsKey(window)) return
+        if (!ready(window * Table.WINDOW)) {
+            waiting = true
+            return
+        }
         pending += window
         background.execute {
             // During a fast scroll most requested windows are already off

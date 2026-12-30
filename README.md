@@ -26,11 +26,19 @@ Long-press a column title and choose Hide column to take it out of the
 view, as desktop LeanRows 0.6.0 does; Show all columns, on the same menu,
 brings every hidden column back. The More menu (⋮) has Hide column… with a
 list of the shown columns, and Show all columns. The file is not changed and
-nothing is saved: another file or another sheet shows every column. The last
+hidden columns are not remembered: another file or another sheet shows every column. The last
 shown column cannot be hidden. Hidden columns are left out of Copy row and
 of sideways panning. A sorted column stays sorted when it is hidden, and the
 status line says so. Find still searches whole rows, hidden columns
 included, and says so while it shows a result.
+
+A file opens where you stopped the last time: at the same top row, the same
+first column and, in a workbook, the same sheet. A sorted view is not
+remembered; the file opens in its own order, at the place you had before the
+sort. A file that grew opens at the old row, and one that is shorter now at
+its last row. Settings > Forget all remembered places removes them. The
+rules are the desktop's, in its
+[ADR 0008](https://github.com/abooodbah/leanrows/blob/main/docs/adr/0008-remembered-places.md).
 
 A CSV file separated by semicolons, tabs or pipes opens in columns, as in
 desktop LeanRows 0.8.0 and with its rules: a first line such as `sep=;`
@@ -49,8 +57,8 @@ follows the phone.
 
 The app has LeanMark's five themes (System, Light, Dark, Dim, Dusk), a theme
 button with a coloured dot, and a settings sheet with the theme, the
-table zoom, the language (System, English, 简体中文, 日本語) and the app's
-version. What changed in each release is in [CHANGELOG.md](CHANGELOG.md),
+table zoom, the language (System, English, 简体中文, 日本語), the remembered
+places and the app's version. What changed in each release is in [CHANGELOG.md](CHANGELOG.md),
 and the notes for each GitHub release from 0.3.0 on are in
 [docs/releases/](docs/releases/).
 
@@ -93,6 +101,14 @@ API 26 and API 34 emulators.
 
 The app requests no permissions, including no network permission. Files are
 read with the access the opening app grants and are never changed.
+
+The app keeps your settings and the places where you stopped on the phone.
+For each of the last 1,000 files a place is one line of numbers: a hash of
+the file's first 16 KiB (for a workbook, of its list of parts), the sheet,
+row and column, and a row start with a hash of the bytes around it. No file
+name, address or text is kept. The line is in the app's private folder that
+Android does not back up, and Settings > Forget all remembered places
+deletes it.
 
 ## Signing for Google Play
 

@@ -7,10 +7,17 @@ package io.github.abooodbah.leanrows
  * in order; [emit] gets each record's start and end offsets (the end excludes
  * the line break) and returns false to stop.
  */
-class RecordScanner(private val format: Format, startOffset: Long = 0) {
-    private enum class State { FIELD_START, UNQUOTED, QUOTED, QUOTE_CLOSED }
+class RecordScanner(format: Format, startOffset: Long = 0) {
+    /** Gets each record's start and end; false stops. An interface of its own, so the numbers are not boxed. */
+    fun interface Records {
+        fun record(start: Long, end: Long): Boolean
+    }
 
-    private var state = State.FIELD_START
+    /** The separator, or a number no byte has for line formats, where a quote means nothing either. */
+    private val delimiter = format.delimiter?.toInt() ?: NONE
+    private val quote = if (format.delimiter != null) Format.QUOTE.toInt() else NONE
+
+    private var state = FIELD_START
     private var recordStart = startOffset
     private var pendingCrEnd = -1L
 
@@ -19,55 +26,64 @@ class RecordScanner(private val format: Format, startOffset: Long = 0) {
         private set
 
     /** Bytes of [chunk] consumed. Less than [length] only when [emit] stopped. */
-    fun feed(chunk: ByteArray, start: Int = 0, length: Int = chunk.size, emit: (Long, Long) -> Boolean): Int {
-        val delimiter = format.delimiter
-        var index = start
+    fun feed(chunk: ByteArray, start: Int = 0, length: Int = chunk.size, emit: Records): Int {
         val end = start + length
-        while (index < end) {
-            val byte = chunk[index]
-            if (pendingCrEnd >= 0) {
-                val recordEnd = pendingCrEnd
-                pendingCrEnd = -1
-                if (byte == LF) {
-                    offset++
-                    index++
-                    if (!complete(recordEnd, emit)) return index - start
-                    continue
-                }
-                if (!complete(recordEnd, emit)) return index - start
-            }
-            if (state != State.QUOTED && byte == CR) {
-                pendingCrEnd = offset
-                offset++
-                index++
-                continue
-            }
-            if (state != State.QUOTED && byte == LF) {
-                val recordEnd = offset
-                offset++
-                index++
-                if (!complete(recordEnd, emit)) return index - start
-                continue
-            }
-            if (delimiter != null) {
-                state = when (state) {
-                    State.FIELD_START -> when (byte) {
-                        Format.QUOTE -> State.QUOTED
-                        delimiter -> State.FIELD_START
-                        else -> State.UNQUOTED
-                    }
-                    State.UNQUOTED -> if (byte == delimiter) State.FIELD_START else State.UNQUOTED
-                    State.QUOTED -> if (byte == Format.QUOTE) State.QUOTE_CLOSED else State.QUOTED
-                    State.QUOTE_CLOSED -> when (byte) {
-                        Format.QUOTE -> State.QUOTED
-                        delimiter -> State.FIELD_START
-                        else -> State.UNQUOTED
-                    }
-                }
-            }
-            offset++
-            index++
+        // Where the chunk's index 0 is in the file.
+        val base = offset - start
+        val delimiter = delimiter
+        val quote = quote
+        var state = state
+        var index = start
+        if (pendingCrEnd >= 0 && index < end) {
+            // The last chunk ended at a CR: an LF here belongs to it.
+            val recordEnd = pendingCrEnd
+            pendingCrEnd = -1
+            if (chunk[index].toInt() == LF) index++
+            offset = base + index
+            if (!complete(recordEnd, emit)) return index - start
+            state = FIELD_START
         }
+        while (index < end) {
+            if (state == QUOTED) {
+                // Only a quote means anything in here.
+                while (index < end && chunk[index].toInt() != quote) index++
+                if (index == end) break
+                index++
+                state = QUOTE_CLOSED
+                continue
+            }
+            // Outside quotes only a quote and a line break mean anything:
+            // whether a quote opens a field shows in the byte before it.
+            val run = index
+            var byte = 0
+            while (index < end) {
+                byte = chunk[index].toInt()
+                if (byte <= HIGHEST_STOP && (byte == LF || byte == CR || byte == quote)) break
+                index++
+            }
+            if (index > run) state = if (chunk[index - 1].toInt() == delimiter) FIELD_START else UNQUOTED
+            if (index == end) break
+            if (byte == quote) {
+                // At a field's start, or right after a closing quote.
+                if (state != UNQUOTED) state = QUOTED
+                index++
+                continue
+            }
+            val recordEnd = base + index
+            index++
+            if (byte == CR) {
+                if (index == end) {
+                    pendingCrEnd = recordEnd
+                    break
+                }
+                if (chunk[index].toInt() == LF) index++
+            }
+            offset = base + index
+            if (!complete(recordEnd, emit)) return index - start
+            state = FIELD_START
+        }
+        offset = base + end
+        this.state = state
         return length
     }
 
@@ -76,29 +92,38 @@ class RecordScanner(private val format: Format, startOffset: Long = 0) {
      * Returns true when a quoted field was still open, which the desktop
      * reports as an unterminated quote rather than repairing.
      */
-    fun finish(emit: (Long, Long) -> Boolean): Boolean {
-        val unterminated = state == State.QUOTED
+    fun finish(emit: Records): Boolean {
+        val unterminated = state == QUOTED
         if (pendingCrEnd >= 0) {
             val recordEnd = pendingCrEnd
             pendingCrEnd = -1
             complete(recordEnd, emit)
         } else if (recordStart < offset) {
-            emit(recordStart, offset)
+            emit.record(recordStart, offset)
             recordStart = offset
         }
         return unterminated
     }
 
-    private fun complete(end: Long, emit: (Long, Long) -> Boolean): Boolean {
-        val keepGoing = emit(recordStart, end)
+    private fun complete(end: Long, emit: Records): Boolean {
+        val keepGoing = emit.record(recordStart, end)
         recordStart = offset
-        state = State.FIELD_START
+        state = FIELD_START
         return keepGoing
     }
 
     private companion object {
-        const val CR: Byte = '\r'.code.toByte()
-        const val LF: Byte = '\n'.code.toByte()
+        const val CR = '\r'.code
+        const val LF = '\n'.code
+        const val NONE = 256
+
+        /** The quote is the highest of the bytes that end a run. */
+        const val HIGHEST_STOP = '"'.code
+
+        const val FIELD_START = 0
+        const val UNQUOTED = 1
+        const val QUOTED = 2
+        const val QUOTE_CLOSED = 3
     }
 }
 
