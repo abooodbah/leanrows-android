@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Simplified Chinese, from desktop LeanRows v0.8.0 (crates/leanrows-win32/src/localization/chinese.rs).
+  Simplified Chinese, from desktop LeanRows v0.12.0 (crates/leanrows-shell/src/localization/chinese.rs).
   Written by tools/l10n/generate.py; change mapping.json and run it again rather
   than editing this file. Strings that exist only on Android are not here and
   show in English.
@@ -89,4 +89,7 @@
     <string name="settings_version">LeanRows %1$s</string>
     <string name="language">语言</string>
     <string name="language_system">跟随系统</string>
+    <string name="places">记住的位置</string>
+    <string name="places_forget">清除所有记住的位置</string>
+    <string name="places_forgotten">LeanRows 已清除所有记住的位置。</string>
 </resources>

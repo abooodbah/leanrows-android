@@ -101,7 +101,7 @@ class StringsTest {
     }
 
     @Test fun theDesktopsTextIsFromItsTablesAtTheTag() {
-        assertEquals("v0.8.0", File(tools, "desktop-tag.txt").readText().trim())
+        assertEquals("v0.12.0", File(tools, "desktop-tag.txt").readText().trim())
         val keys = mapping.keyNames().map { mapping.getJSONObject(it).getString("desktop") }.toSet()
         for (language in listOf("en", "zh", "ja")) assertEquals(language, keys, desktop.getJSONObject(language).keyNames())
         // The phone's English is the desktop's English, apart from letter case

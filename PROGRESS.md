@@ -456,6 +456,9 @@ and the README, site and screenshots (#38):
   Japanese text comes from the desktop's tables at the tag in
   `tools/l10n/desktop-tag.txt`, which is older. The desktop has the same
   text in both languages since this change.
+- Version 0.5.0: version code 7, `docs/releases/v0.5.0.md`, the Play
+  "What's new" text, and the desktop's Chinese and Japanese text for the
+  remembered places group from `v0.12.0`.
 - Releasing 0.4.0. The tag, the GitHub release, "Release files" and "Play
   bundle" are left to the maintainer, because this session could not
   create the tag (see Releasing 0.4.0). The README and site pull request

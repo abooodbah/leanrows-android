@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Japanese, from desktop LeanRows v0.8.0 (crates/leanrows-win32/src/localization/japanese.rs).
+  Japanese, from desktop LeanRows v0.12.0 (crates/leanrows-shell/src/localization/japanese.rs).
   Written by tools/l10n/generate.py; change mapping.json and run it again rather
   than editing this file. Strings that exist only on Android are not here and
   show in English.
@@ -89,4 +89,7 @@
     <string name="settings_version">LeanRows %1$s</string>
     <string name="language">言語</string>
     <string name="language_system">システム</string>
+    <string name="places">記憶した位置</string>
+    <string name="places_forget">記憶した位置をすべて消去</string>
+    <string name="places_forgotten">LeanRows は記憶した位置をすべて消去しました。</string>
 </resources>
