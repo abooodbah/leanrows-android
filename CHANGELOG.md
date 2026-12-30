@@ -5,32 +5,42 @@ GitHub release are the entry below, and the tag message has the same text.
 
 ## Unreleased
 
+## 0.5.0 - 2026-12-30
+
+LeanRows for Android 0.5.0 opens a file where you stopped the last time,
+and reads large files to the end in less time.
+
+Not public on Google Play yet. This build is for testing on a phone.
+
 ### Reopening a file
 
-- A file opens where you stopped the last time: at the same top row, first
-  column and, in a workbook, sheet. The place is saved when the app goes to
-  the background. A row deep in a large file is shown at once, before the
-  rows above it are counted.
+- A file opens where you stopped: at the same top row, first column and, in
+  a workbook, sheet. The place is saved when the app goes to the background.
+  A row deep in a large file is shown at once, before the rows above it are
+  counted.
 - The app keeps numbers and hashes for the last 1,000 files, in its private
   storage: no file names, no addresses and no text.
-- Settings > Forget all remembered places removes them. This text is new and
-  in English only for now.
+- Settings > Forget all remembered places removes them. In Chinese and
+  Japanese the group title, the button and the message that follows it are
+  the desktop's text; the note under the title is still in English.
 
 ### Speed
 
 - The first rows are read while the file opens, so they are in the first
-  screen. Row ends are found with fewer checks and without an object for each
-  row.
+  screen. Row ends are found with fewer checks and without an object for
+  each row.
 - On a GitHub Actions API 34 emulator, against 0.4.0, medians of builds that
   take turns, each with 1,000 remembered places:
 
-| Measure | 0.4.0 | Now |
+| Measure | 0.4.0 | 0.5.0 |
 | --- | ---: | ---: |
 | Cold start to rows drawn, weather-stations.csv (ms, median of 18) | 1,026.5 | 834 |
 | large-multiline.csv (100,001 rows) drawn (ms, median of 8) | 1,062.5 | 863 |
 | shuffled-1000000.csv (1,000,001 rows) drawn (ms, median of 8) | 1,077.5 | 830.5 |
 | Indexing shuffled-1000000.csv (ms, median of 8) | 390.5 | 140.5 |
 | App memory (PSS) after shuffled-1000000.csv (KB, median of 8) | 53,914.5 | 22,720.5 |
+
+Still no permissions and no network.
 
 ## 0.4.0 - 2026-12-15
 

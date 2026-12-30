@@ -62,7 +62,7 @@ def read_desktop(checkout: pathlib.Path) -> dict:
     tables = {}
     for language, file in TABLES.items():
         source = subprocess.run(
-            ["git", "-C", str(checkout), "show", f"{tag}:crates/leanrows-win32/src/localization/{file}"],
+            ["git", "-C", str(checkout), "show", f"{tag}:crates/leanrows-shell/src/localization/{file}"],
             check=True, capture_output=True, text=True,
         ).stdout
         entries = {match.group(1): rust_string(match.group(2))
@@ -124,7 +124,7 @@ def main() -> None:
         lines = [
             '<?xml version="1.0" encoding="utf-8"?>',
             "<!--",
-            f"  {label}, from desktop LeanRows {tag} (crates/leanrows-win32/src/localization/{TABLES[language]}).",
+            f"  {label}, from desktop LeanRows {tag} (crates/leanrows-shell/src/localization/{TABLES[language]}).",
             "  Written by tools/l10n/generate.py; change mapping.json and run it again rather",
             "  than editing this file. Strings that exist only on Android are not here and",
             "  show in English.",

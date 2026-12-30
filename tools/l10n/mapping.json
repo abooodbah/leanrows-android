@@ -373,5 +373,17 @@
   "language_system": {
     "desktop": "language_system",
     "match": "same"
+  },
+  "places": {
+    "desktop": "settings_places",
+    "match": "same"
+  },
+  "places_forget": {
+    "desktop": "settings_places_forget",
+    "match": "same"
+  },
+  "places_forgotten": {
+    "desktop": "status_places_forgotten",
+    "match": "same"
   }
 }
