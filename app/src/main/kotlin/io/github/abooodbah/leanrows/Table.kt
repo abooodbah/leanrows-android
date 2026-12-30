@@ -31,6 +31,8 @@ class NotEnoughSpace : IOException("not enough free space for a copy")
 /** One row as shown: its number (from 1) and its cells. */
 class Row(val number: Long, val cells: List<String>)
 
+class FirstRows(val first: Long, val rows: List<Row>, val row: Long, val column: Int)
+
 /**
  * A row-based file opened read-only. [scan] walks it once in the background
  * to count rows and keep a bounded set of checkpoints; [rows] reads any
@@ -129,6 +131,20 @@ class Table(val source: ByteSource, val format: Format) {
             Row(number + 1, Fields.cells(record, length, format, end - start > Fields.MAX_RECORD_BYTES))
         }
     }
+
+    // Opening where the reader stopped is not written yet.
+    val hasAnchor: Boolean get() = false
+    val anchorWasWrong: Boolean get() = false
+
+    @Suppress("UNUSED_PARAMETER")
+    fun canRead(row: Long): Boolean = true
+
+    fun firstRows(): FirstRows? = null
+
+    @Suppress("UNUSED_PARAMETER")
+    fun rowsAt(place: Place): FirstRows? = null
+
+    fun withAnchor(place: Place): Place = place
 
     companion object {
         const val CHUNK = 64 * 1024

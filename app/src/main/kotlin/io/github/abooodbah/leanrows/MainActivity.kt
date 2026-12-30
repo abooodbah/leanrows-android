@@ -1673,6 +1673,7 @@ class MainActivity : Activity() {
     companion object {
         private const val TAG = "LeanRows"
         private const val REQUEST_OPEN = 1
+        internal const val PLACES_FILE = "places.txt"
         private val PICKER_TYPES = arrayOf(
             "text/csv",
             "text/comma-separated-values",

@@ -167,6 +167,13 @@
     <!-- Which table the app reads; not shown. -->
     <string name="language_tag">en</string>
 
+    <!-- Remembered places -->
+    <string name="places">Remembered places</string>
+    <string name="places_note">LeanRows remembers where you stopped in each file, on this device only. It keeps no file names and no text from the files.</string>
+    <string name="places_forget">Forget all remembered places</string>
+    <string name="places_forgotten">LeanRows forgot all remembered places.</string>
+    <string name="places_failed">The remembered places could not be removed.</string>
+
     <string name="zoom_out_symbol" translatable="false">−</string>
     <string name="zoom_in_symbol" translatable="false">+</string>
 </resources>

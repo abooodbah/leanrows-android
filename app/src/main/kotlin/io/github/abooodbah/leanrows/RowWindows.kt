@@ -19,6 +19,7 @@ class RowWindows(
     private val loaded: (first: Long, rows: List<Row>) -> Unit,
     private val failed: (IOException) -> Unit,
     private val keep: Int = 3,
+    @Suppress("UNUSED_PARAMETER") ready: (Long) -> Boolean = { true },
 ) {
     private val cache = LinkedHashMap<Long, List<Row>>(keep + 1, 0.75f, true)
     private val pending = HashSet<Long>()
@@ -26,6 +27,11 @@ class RowWindows(
     @Volatile private var focus = 0L
 
     @Volatile private var closed = false
+
+    var waiting = false
+
+    @Suppress("UNUSED_PARAMETER")
+    fun put(first: Long, rows: List<Row>) = Unit
 
     val cachedWindows: Int get() = cache.size
 

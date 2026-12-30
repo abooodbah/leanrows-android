@@ -8,6 +8,8 @@ package io.github.abooodbah.leanrows
  * the line break) and returns false to stop.
  */
 class RecordScanner(private val format: Format, startOffset: Long = 0) {
+    fun interface Records : (Long, Long) -> Boolean
+
     private enum class State { FIELD_START, UNQUOTED, QUOTED, QUOTE_CLOSED }
 
     private var state = State.FIELD_START
