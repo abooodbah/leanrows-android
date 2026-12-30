@@ -656,10 +656,6 @@ The tables are in the pull requests.
   the search thread's CPU time was within 0% to 9% of 0.3.0's. #57
   removed the extra frame the tapped find bar button drew; the cause of
   the rest was not found.
-- Record ends reach their callers through a Kotlin function type, which
-  boxes both offsets, so Find, the scan, row reads and the sort allocate
-  for every record, as in 0.3.0. One Find with no match in
-  large-multiline.csv allocated about 6.0 MB on the JVM.
 - `ChooseSeparatorTest.aLargeFileIsReadAgainWithTheChosenSeparatorAndKeepsItWhenRotated`
   timed out once on the API 34 emulator waiting for row 200,001 (#54, run
   49677530263, attempt 1); the rerun passed.
