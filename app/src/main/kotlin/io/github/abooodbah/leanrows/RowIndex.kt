@@ -21,6 +21,10 @@ class RowIndex(private val capacity: Int = 4096, initialStride: Long = 16) {
 
     val checkpoints: Int get() = count
 
+    /** The next row [observe] keeps; the rows before it may be left out. */
+    var nextRow = 0L
+        private set
+
     init {
         require(capacity >= 2 && initialStride >= 1)
     }
@@ -31,6 +35,7 @@ class RowIndex(private val capacity: Int = 4096, initialStride: Long = 16) {
     @Synchronized
     fun observe(row: Long, offset: Long) {
         rowCount = row + 1
+        nextRow = (row / stride + 1) * stride
         if (row % stride != 0L) return
         if (count == capacity) {
             // Keep the checkpoints on the doubled stride.
@@ -44,6 +49,7 @@ class RowIndex(private val capacity: Int = 4096, initialStride: Long = 16) {
                 }
             }
             count = kept
+            nextRow = (row / stride + 1) * stride
             if (row % stride != 0L) return
         }
         rows[count] = row

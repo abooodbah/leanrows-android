@@ -40,10 +40,11 @@ class XlsxBook private constructor(
     private val date1904: Boolean,
     private val limits: XlsxLimits,
 ) : Closeable {
-    val key: FileKey get() = FileKey.workbook(0)
-
     private var shared: List<String>? = null
     private var kinds: List<DateKind>? = null
+
+    /** Recognises the workbook when it opens again, without reading its sheets. */
+    val key: FileKey get() = FileKey.workbook(zip.directoryHash)
 
     override fun close() = zip.close()
 

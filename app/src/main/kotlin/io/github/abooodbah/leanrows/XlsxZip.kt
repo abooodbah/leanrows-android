@@ -21,6 +21,13 @@ internal class XlsxZip(private val source: ByteSource, private val owned: Closea
     private val length = source.size
     private val entries = HashMap<String, Entry>()
 
+    /**
+     * A hash of every part's name, checksum and size as the central directory
+     * lists them, which together identify what the workbook holds.
+     */
+    var directoryHash = Hash.START
+        private set
+
     init {
         try {
             readDirectory()
@@ -100,6 +107,7 @@ internal class XlsxZip(private val source: ByteSource, private val owned: Closea
             val nameBytes = ByteArray(nameLength)
             directory.position(at + 46)
             directory.get(nameBytes)
+            directoryHash = Hash.with(Hash.with(Hash.of(nameBytes, hash = directoryHash), directory.getInt(at + 16).toLong() and 0xffffffffL), unpacked)
             // Zip64 sizes and offsets come in a fixed order, each only when its
             // 32-bit field is full.
             var extra = at + 46 + nameLength

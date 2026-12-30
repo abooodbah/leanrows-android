@@ -82,6 +82,9 @@ class MainActivity : Activity() {
     private var palette = Palette.LIGHT
     private var settingsSheet: Dialog? = null
 
+    /** What the settings sheet says about the remembered places. */
+    private var placesNote = R.string.places_note
+
     /** The interface text, in the language the app shows. */
     private lateinit var words: Resources
     private var chosenLanguage = LanguageChoice.SYSTEM
@@ -105,6 +108,7 @@ class MainActivity : Activity() {
     private var document: Document? = null
     private var drawnReported = false
     private var created = 0L
+    private lateinit var places: PlaceStore
 
     /** An open .xlsx file. Its sheets are shown one at a time, each as CSV. */
     private class Workbook(val book: XlsxBook, val source: DescriptorSource) : AutoCloseable {
@@ -127,7 +131,17 @@ class MainActivity : Activity() {
         val separatorOrigin: SeparatorOrigin? = null,
         /** Whether the encoding was chosen in More > Encoding rather than detected. */
         val encodingChosen: Boolean = false,
+        /** What recognises the file when it opens again; null for shared text, which is no file. */
+        val key: FileKey? = null,
+        /** A remembered place that was not found while the file was opened. The top shows until the scan reaches it. */
+        var unreached: Place? = null,
     ) {
+        /** Set when the reader touched something first: then the rows do not move to the place. */
+        var readerMoved = false
+
+        /** The view when all places were forgotten; it is not saved unless the reader moves on. */
+        var forgotten: Pair<Int, Int>? = null
+
         /** Set when another sheet of the same workbook replaces this one. */
         var keepWorkbook = false
 
@@ -140,6 +154,9 @@ class MainActivity : Activity() {
         val finder = Finder(table)
         val findGeneration = AtomicInteger()
         var shownRows = 0L
+
+        /** Set when rows read from a wrong row start were read again. */
+        var anchorReplaced = false
         var scanError: IOException? = null
         var lastProgress = 0L
 
@@ -170,6 +187,7 @@ class MainActivity : Activity() {
             post = { main.post(it) },
             loaded = { first, rows -> rowsLoaded(this, first, rows) },
             failed = { error -> readFailed(this, error) },
+            ready = { row -> order != null || table.canRead(row) },
         )
 
         fun close() {
@@ -242,6 +260,7 @@ class MainActivity : Activity() {
         // On a narrow screen these give way first; the More menu offers them.
         toolbar.giveWay = listOf(R.id.theme, R.id.settings, R.id.sheet, R.id.open, R.id.find).map { findViewById<View>(it) }
         saved = SavedSettings(this)
+        places = PlaceStore(File(noBackupFilesDir, PLACES_FILE))
         chosenTheme = saved.theme
         zoom = saved.zoom
         chosenLanguage = saved.language
@@ -322,6 +341,23 @@ class MainActivity : Activity() {
         if (chosenTheme == Theme.SYSTEM && Palette.of(chosenTheme, systemDark()) != palette) applyTheme()
     }
 
+    /** Any touch or key: a place that is still being looked for no longer moves the rows. */
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        document?.readerMoved = true
+    }
+
+    override fun onPause() {
+        super.onPause()
+        document?.let { savePlace(it) }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // From here on Android may end the app without another word.
+        places.finishWrites()
+    }
+
     override fun onDestroy() {
         generation.incrementAndGet()
         document?.close()
@@ -387,14 +423,15 @@ class MainActivity : Activity() {
                 main.post { if (generation.get() == opening) openFailed(error) }
                 return@Thread
             }
-            val sample = ByteArray(minOf(result.source.size, 4096L).toInt())
+            val head = ByteArray(minOf(result.source.size, FileKey.HEAD_BYTES.toLong()).toInt())
             try {
-                readFully(result.source, sample)
+                readFully(result.source, head)
             } catch (error: IOException) {
                 result.source.close()
                 main.post { if (generation.get() == opening) openFailed(error) }
                 return@Thread
             }
+            val sample = if (head.size > SAMPLE_BYTES) head.copyOf(SAMPLE_BYTES) else head
             val mimeType = type ?: contentResolver.getType(uri)
             if (XlsxBook.recognises(result.name, mimeType, sample)) {
                 val workbook = try {
@@ -404,7 +441,9 @@ class MainActivity : Activity() {
                     main.post { if (generation.get() == opening) openFailed(error) }
                     return@Thread
                 }
-                showSheet(result.name, workbook, 0, opening)
+                val sheets = workbook.book.sheets.size
+                val place = findPlace(workbook.book.key)?.takeIf { it.sheet in 1..sheets }
+                showSheet(result.name, workbook, place?.let { it.sheet.toInt() - 1 } ?: 0, opening, place)
                 return@Thread
             }
             val reading = try {
@@ -414,9 +453,13 @@ class MainActivity : Activity() {
                 main.post { if (generation.get() == opening) openFailed(error) }
                 return@Thread
             }
+            val key = FileKey.text(head)
+            val place = findPlace(key)?.takeIf { it.sheet == 0L }
+            val table = Table(result.source, reading.format)
+            val first = firstRows(table, place)
             main.post {
                 if (generation.get() == opening) {
-                    show(result.name, Table(result.source, reading.format), result.source, opening, separatorOrigin = reading.origin)
+                    show(result.name, table, result.source, opening, separatorOrigin = reading.origin, key = key, place = place, first = first)
                 } else {
                     result.source.close()
                 }
@@ -424,11 +467,32 @@ class MainActivity : Activity() {
         }.start()
     }
 
+    /** The place remembered for a file. Runs on a worker thread. */
+    private fun findPlace(key: FileKey): Place? {
+        val started = SystemClock.elapsedRealtimeNanos()
+        val place = places.find(key)
+        // scripts/measure.sh reads this line.
+        Log.i(TAG, "place ${if (place == null) "not found" else "found"} in ${(SystemClock.elapsedRealtimeNanos() - started) / 1000} us")
+        return place
+    }
+
     /**
-     * Writes sheet [index] of [workbook] as CSV into the cache and shows it.
-     * Runs on a worker thread. The CSV is unlinked once it is open.
+     * Reads what the first screen shows: the rows at [place], or the top
+     * without one or when it is not found at once. Runs on a worker thread.
      */
-    private fun showSheet(name: String, workbook: Workbook, index: Int, opening: Int) {
+    private fun firstRows(table: Table, place: Place?): FirstRows? = try {
+        place?.let { table.rowsAt(it) } ?: table.firstRows()
+    } catch (error: IOException) {
+        // The scan meets the same error and says so.
+        null
+    }
+
+    /**
+     * Writes sheet [index] of [workbook] as CSV into the cache and shows it,
+     * at [place] when there is one. Runs on a worker thread. The CSV is
+     * unlinked once it is open.
+     */
+    private fun showSheet(name: String, workbook: Workbook, index: Int, opening: Int, place: Place? = null) {
         val sheet = workbook.book.sheets[index]
         main.post { if (generation.get() == opening) status.text = say(R.string.status_reading_sheet, sheet.name) }
         val folder = File(cacheDir, "sheets").apply { mkdirs() }
@@ -462,9 +526,11 @@ class MainActivity : Activity() {
             }
             return
         }
+        val table = Table(source, Format.CSV)
+        val first = firstRows(table, place)
         main.post {
             if (generation.get() == opening) {
-                show(name, Table(source, Format.CSV), source, opening, workbook, index)
+                show(name, table, source, opening, workbook, index, key = workbook.book.key, place = place, first = first)
             } else {
                 source.close()
                 if (document?.workbook !== workbook) workbook.close()
@@ -533,6 +599,7 @@ class MainActivity : Activity() {
 
     /** Stops work on the current file and returns the new generation. */
     private fun begin(): Int {
+        document?.let { savePlace(it) }
         val opening = generation.incrementAndGet()
         document?.close()
         document = null
@@ -554,15 +621,21 @@ class MainActivity : Activity() {
         sheet: Int = 0,
         separatorOrigin: SeparatorOrigin? = null,
         encodingChosen: Boolean = false,
+        key: FileKey? = null,
+        /** Where the reader stopped, and the rows read for the first screen: those at the place when it was found. */
+        place: Place? = null,
+        first: FirstRows? = null,
     ) {
         val state = TableState(style, style.columns(table.format.delimiter == null, lettered = workbook != null))
         state.viewportWidth = list.width
-        val document = Document(name, table, closeable, state, opening, workbook, sheet, separatorOrigin, encodingChosen)
+        val unreached = place?.takeIf { it.row > 0 && (first == null || first.row == 0L) }
+        val document = Document(name, table, closeable, state, opening, workbook, sheet, separatorOrigin, encodingChosen, key, unreached)
         toolbar.want(sheetButton, workbook != null && workbook.book.sheets.size > 1)
         this.document = document
         toolbar.showTitle(name)
         header.state = state
         list.adapter = document.adapter
+        if (first != null) showFirst(document, first)
         message.visibility = View.GONE
         tableView.visibility = View.VISIBLE
         updateStatus(document)
@@ -584,6 +657,91 @@ class MainActivity : Activity() {
         }
     }
 
+    /** Puts the rows read while the file was opened on the first screen. */
+    private fun showFirst(document: Document, first: FirstRows) {
+        document.windows.put(first.first, first.rows)
+        document.shownRows = first.first + first.rows.size
+        val columns = document.state.columns
+        columns.fit(first.rows)
+        columns.fitRowNumbers(document.shownRows)
+        if (first.row > 0 || first.column > 0) scrollToPlace(document, first.row, first.column)
+        reportDrawn()
+    }
+
+    /** Puts [row] at the top and [column] at the left, without marking the row. */
+    private fun scrollToPlace(document: Document, row: Long, column: Int) {
+        val columns = document.state.columns
+        document.state.offsetX = columns.left(column.coerceIn(0, maxOf(0, columns.titles.size - 1)))
+        // Before the first layout the width is not known; the layout clamps it then.
+        if (document.state.viewportWidth > 0) document.state.clampOffset()
+        layout.scrollToPositionWithOffset(row.toInt(), 0)
+    }
+
+    /**
+     * Remembers the top row and the first column in view. A sorted view's
+     * rows are not the file's, so it is not saved, and neither is a top that
+     * only waits for the place.
+     */
+    private fun savePlace(document: Document) {
+        val key = document.key ?: return
+        if (document.order != null) return
+        val view = viewOf(document)
+        val (row, column) = view
+        if (row < 0) return
+        if (row == 0 && column == 0 && document.unreached != null) return
+        if (document.forgotten == view) return
+        document.forgotten = null
+        val sheet = if (document.workbook == null) 0L else document.sheet + 1L
+        places.save(key, document.table.withAnchor(Place(sheet, row.toLong(), column.toLong())))
+    }
+
+    /** The top row, or -1 before the first layout, and the first column in view, as the file numbers them. */
+    private fun viewOf(document: Document): Pair<Int, Int> {
+        val state = document.state
+        val column = if (state.offsetX <= 0f) 0 else state.columns.columnAt(state.offsetX).coerceAtLeast(0)
+        return layout.findFirstVisibleItemPosition() to column
+    }
+
+    /** Forgets every place, the open file's too until the reader moves on in it. */
+    private fun forgetPlaces(): Boolean {
+        document?.let { document ->
+            document.unreached = null
+            document.forgotten = viewOf(document)
+        }
+        return places.forgetAll()
+    }
+
+    /**
+     * After a step of the scan: moves to the place it has now reached, unless
+     * the reader moved first, and reads the rows that waited for it.
+     */
+    private fun followScan(document: Document, rows: Long, done: Boolean) {
+        if (document.table.anchorWasWrong && !document.anchorReplaced && document.order == null) {
+            // The rows shown carry the numbers of another version of the file.
+            document.anchorReplaced = true
+            document.windows.close()
+            document.windows = document.rowWindows { first, count -> document.table.rows(first, count) }
+            document.shownRows = rows
+            @Suppress("NotifyDataSetChanged") // Every row may be another one.
+            document.adapter.notifyDataSetChanged()
+        }
+        val place = document.unreached
+        if (place != null && (rows > place.row || done)) {
+            document.unreached = null
+            // A screen reader scrolls without a touch.
+            val atTop = layout.findFirstVisibleItemPosition() <= 0 && document.state.offsetX == 0f
+            if (atTop && !document.readerMoved && document.order == null && rows > 0) {
+                scrollToPlace(document, minOf(place.row, rows - 1), place.column.coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
+                panned()
+            }
+        }
+        if (document.windows.waiting) {
+            document.windows.waiting = false
+            val top = layout.findFirstVisibleItemPosition()
+            if (top >= 0) document.adapter.notifyItemRangeChanged(top, layout.findLastVisibleItemPosition() - top + 1)
+        }
+    }
+
     private fun scanProgress(document: Document, rows: Long, done: Boolean) {
         // About ten screen updates a second while indexing.
         val now = SystemClock.uptimeMillis()
@@ -597,6 +755,7 @@ class MainActivity : Activity() {
                 document.shownRows = after
                 document.adapter.notifyItemRangeInserted(before.toInt(), (after - before).toInt())
             }
+            followScan(document, rows, done)
             if (document.state.columns.fitRowNumbers(after)) relayout(document)
             updateStatus(document)
         }
@@ -617,13 +776,17 @@ class MainActivity : Activity() {
         } else {
             document.adapter.notifyItemRangeChanged(first.toInt(), count)
         }
-        if (!drawnReported) {
-            drawnReported = true
-            list.post {
-                reportFullyDrawn()
-                // scripts/measure.sh reads this line, also after the activity is recreated.
-                Log.i(TAG, "rows drawn ${SystemClock.uptimeMillis() - created} ms after create")
-            }
+        reportDrawn()
+    }
+
+    /** Reports the first rows, once the frame that shows them is drawn. */
+    private fun reportDrawn() {
+        if (drawnReported) return
+        drawnReported = true
+        list.post {
+            reportFullyDrawn()
+            // scripts/measure.sh reads this line, also after the activity is recreated.
+            Log.i(TAG, "rows drawn ${SystemClock.uptimeMillis() - created} ms after create")
         }
     }
 
@@ -668,7 +831,8 @@ class MainActivity : Activity() {
     private fun updateStatus(document: Document) {
         val table = document.table
         val parts = mutableListOf<String>()
-        val rows = if (document.order != null) table.rowCount else maxOf(table.rowCount, document.shownRows)
+        // Rows shown at a place the scan has not reached are not counted yet.
+        val rows = if (document.order != null || table.hasAnchor) table.rowCount else maxOf(table.rowCount, document.shownRows)
         parts += when {
             table.scanned -> if (rows == 1L) say(R.string.status_one_row) else say(R.string.status_rows, numbers.format(rows))
             else -> say(R.string.status_indexing, numbers.format(rows))
@@ -1071,6 +1235,7 @@ class MainActivity : Activity() {
             opening,
             separatorOrigin = SeparatorOrigin.CHOSEN,
             encodingChosen = current.encodingChosen,
+            key = current.key,
         )
     }
 
@@ -1112,6 +1277,7 @@ class MainActivity : Activity() {
             opening,
             separatorOrigin = current.separatorOrigin,
             encodingChosen = true,
+            key = current.key,
         )
     }
 
@@ -1187,7 +1353,8 @@ class MainActivity : Activity() {
         if (request.column >= document.state.columns.titles.size) return
         val table = document.table
         val folder = File(cacheDir, "sort").apply { mkdirs() }
-        val rows = Sorter.expectedRows(maxOf(table.rowCount, document.shownRows), table.scanned, table.scannedBytes, table.source.size)
+        val counted = if (table.hasAnchor) table.rowCount else maxOf(table.rowCount, document.shownRows)
+        val rows = Sorter.expectedRows(counted, table.scanned, table.scannedBytes, table.source.size)
         Sorter.checkSpace(rows, table.source.size, freeSpaceForTest ?: folder.usableSpace)?.let { refusal ->
             // Written in English in the sort code, as the desktop writes its limits.
             document.sortNote = { refusal }
@@ -1275,7 +1442,10 @@ class MainActivity : Activity() {
     /** Shows the rows in [order], or in the file's order when it is null, from the top. */
     private fun showOrder(document: Document, order: SortedOrder?) {
         val old = document.order
+        // The place in the file's order is where the reader was before the sort.
+        if (old == null && order != null) savePlace(document)
         document.order = order
+        document.unreached = null
         document.windows.close()
         document.windows = if (order == null) {
             document.rowWindows { first, count -> document.table.rows(first, count) }
@@ -1452,6 +1622,7 @@ class MainActivity : Activity() {
 
     /** The settings sheet: theme, zoom, language and the version, at the bottom of the screen. */
     private fun showSettings() {
+        placesNote = R.string.places_note
         val sheet = Dialog(dialogContext())
         sheet.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
         sheet.setContentView(R.layout.settings_sheet)
@@ -1478,6 +1649,10 @@ class MainActivity : Activity() {
         sheet.findViewById<View>(R.id.zoom_in).setOnClickListener { setZoom(Zoom.step(zoom, 1)) }
         sheet.findViewById<View>(R.id.zoom_out).setOnClickListener { setZoom(Zoom.step(zoom, -1)) }
         sheet.findViewById<View>(R.id.zoom_reset).setOnClickListener { setZoom(Zoom.step(zoom, 0)) }
+        sheet.findViewById<View>(R.id.places_forget).setOnClickListener {
+            placesNote = if (forgetPlaces()) R.string.places_forgotten else R.string.places_failed
+            labelSheet(sheet)
+        }
         sheet.findViewById<View>(R.id.settings_close).setOnClickListener { sheet.dismiss() }
         sheet.setOnDismissListener { if (settingsSheet === sheet) settingsSheet = null }
         colourSheet(sheet)
@@ -1507,6 +1682,9 @@ class MainActivity : Activity() {
         sheet.findViewById<RadioButton>(R.id.language_english).text = inLocale(say(R.string.language_english), Language.ENGLISH)
         sheet.findViewById<RadioButton>(R.id.language_chinese).text = inLocale(say(R.string.language_chinese), Language.CHINESE_SIMPLIFIED)
         sheet.findViewById<RadioButton>(R.id.language_japanese).text = inLocale(say(R.string.language_japanese), Language.JAPANESE)
+        sheet.findViewById<TextView>(R.id.places_label).text = say(R.string.places)
+        sheet.findViewById<TextView>(R.id.places_note).text = say(placesNote)
+        sheet.findViewById<Button>(R.id.places_forget).text = say(R.string.places_forget)
         sheet.findViewById<TextView>(R.id.settings_version).text = say(R.string.settings_version, versionName())
     }
 
@@ -1517,8 +1695,9 @@ class MainActivity : Activity() {
         sheet.window?.setBackgroundDrawable(ColorDrawable(palette.surface))
         sheet.findViewById<TextView>(R.id.settings_title).setTextColor(palette.textPrimary)
         sheet.findViewById<TextView>(R.id.zoom_value).setTextColor(palette.textPrimary)
-        for (id in listOf(R.id.theme_label, R.id.zoom_label, R.id.language_label, R.id.settings_version)) sheet.findViewById<TextView>(id).setTextColor(palette.textSecondary)
-        for (id in listOf(R.id.settings_close, R.id.zoom_in, R.id.zoom_out, R.id.zoom_reset)) sheet.findViewById<Button>(id).setTextColor(palette.link)
+        sheet.findViewById<TextView>(R.id.places_note).setTextColor(palette.textPrimary)
+        for (id in listOf(R.id.theme_label, R.id.zoom_label, R.id.language_label, R.id.places_label, R.id.settings_version)) sheet.findViewById<TextView>(id).setTextColor(palette.textSecondary)
+        for (id in listOf(R.id.settings_close, R.id.zoom_in, R.id.zoom_out, R.id.zoom_reset, R.id.places_forget)) sheet.findViewById<Button>(id).setTextColor(palette.link)
         for (id in themeChoices.map { it.first } + languageChoices.map { it.first }) {
             val button = sheet.findViewById<RadioButton>(id)
             button.setTextColor(palette.textPrimary)
@@ -1673,7 +1852,12 @@ class MainActivity : Activity() {
     companion object {
         private const val TAG = "LeanRows"
         private const val REQUEST_OPEN = 1
+
+        /** The remembered places, in the folder that no backup copies. */
         internal const val PLACES_FILE = "places.txt"
+
+        /** The bytes a file's kind is told from. */
+        private const val SAMPLE_BYTES = 4096
         private val PICKER_TYPES = arrayOf(
             "text/csv",
             "text/comma-separated-values",

@@ -93,7 +93,7 @@ class Finder(private val table: Table) {
         val chunk = ByteArray(Table.CHUNK)
         val ends = LongArray(Table.CHUNK + 1)
         var endCount = 0
-        val collect: (Long, Long) -> Boolean = { _, end ->
+        val collect = RecordScanner.Records { _, end ->
             ends[endCount++] = end
             true
         }

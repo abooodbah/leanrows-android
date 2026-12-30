@@ -476,7 +476,7 @@ private class SpanReader(private val source: ByteSource, format: Format) {
     private var head = 0
     private var tail = 0
     private var ended = false
-    private val collect: (Long, Long) -> Boolean = { start, end ->
+    private val collect = RecordScanner.Records { start, end ->
         if (tail + 2 > spans.size) spans = spans.copyOf(spans.size * 2)
         spans[tail++] = start
         spans[tail++] = end
