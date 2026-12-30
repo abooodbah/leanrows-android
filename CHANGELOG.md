@@ -18,7 +18,19 @@ GitHub release are the entry below, and the tag message has the same text.
 
 ### Speed
 
-@@NUMBERS@@
+- The first rows are read while the file opens, so they are in the first
+  screen. Row ends are found with fewer checks and without an object for each
+  row.
+- On a GitHub Actions API 34 emulator, against 0.4.0, medians of builds that
+  take turns, each with 1,000 remembered places:
+
+| Measure | 0.4.0 | Now |
+| --- | ---: | ---: |
+| Cold start to rows drawn, weather-stations.csv (ms, median of 18) | 1,026.5 | 834 |
+| large-multiline.csv (100,001 rows) drawn (ms, median of 8) | 1,062.5 | 863 |
+| shuffled-1000000.csv (1,000,001 rows) drawn (ms, median of 8) | 1,077.5 | 830.5 |
+| Indexing shuffled-1000000.csv (ms, median of 8) | 390.5 | 140.5 |
+| App memory (PSS) after shuffled-1000000.csv (KB, median of 8) | 53,914.5 | 22,720.5 |
 
 ## 0.4.0 - 2026-12-15
 
