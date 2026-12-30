@@ -638,6 +638,8 @@ class MainActivity : Activity() {
         if (first != null) showFirst(document, first)
         message.visibility = View.GONE
         tableView.visibility = View.VISIBLE
+        // Only now is a frame with the rows on its way.
+        if (first != null) reportDrawn()
         updateStatus(document)
         document.scanThread.execute {
             try {
@@ -665,7 +667,6 @@ class MainActivity : Activity() {
         columns.fit(first.rows)
         columns.fitRowNumbers(document.shownRows)
         if (first.row > 0 || first.column > 0) scrollToPlace(document, first.row, first.column)
-        reportDrawn()
     }
 
     /** Puts [row] at the top and [column] at the left, without marking the row. */
@@ -780,10 +781,16 @@ class MainActivity : Activity() {
     }
 
     /** Reports the first rows, once the frame that shows them is drawn. */
-    private fun reportDrawn() {
+    private fun reportDrawn(framesLeft: Int = 10) {
         if (drawnReported) return
         drawnReported = true
         list.post {
+            // Without a row laid out no frame has shown one yet.
+            if (list.childCount == 0) {
+                drawnReported = false
+                if (framesLeft > 0) list.postOnAnimation { reportDrawn(framesLeft - 1) }
+                return@post
+            }
             reportFullyDrawn()
             // scripts/measure.sh reads this line, also after the activity is recreated.
             Log.i(TAG, "rows drawn ${SystemClock.uptimeMillis() - created} ms after create")

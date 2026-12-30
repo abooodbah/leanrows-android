@@ -68,6 +68,8 @@ class PlacesTest {
         places.set(text("id,name\n1,a\n2,b\n"), at(8))
         places.set(text("id,name\n1,a\n"), at(9))
         assertEquals(8L, places.row("id,name\n1,a\n2,b\n3,c\n"))
+        places.set(text("id,name\n1,a\n2,b\n"), at(7))
+        assertEquals("saved in the other order", 7L, places.row("id,name\n1,a\n2,b\n3,c\n"))
     }
 
     @Test fun readingTheStoreForOneFileFindsWhatReadingAllOfItFinds() {
