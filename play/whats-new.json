@@ -1,0 +1,6 @@
+{
+  "version": "0.5.0",
+  "notes": {
+    "en-US": "LeanRows now opens a file where you stopped: same row, column and sheet. Large files are read to the end in less time. Forget all remembered places in Settings. Only numbers and hashes are kept, on your phone. No permissions, no network."
+  }
+}
